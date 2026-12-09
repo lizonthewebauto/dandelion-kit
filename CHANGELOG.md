@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The Dandelion sign-in is now locked with a key kept in the system keychain: Windows Credential Manager, the macOS Keychain, or the Secret Service (libsecret) on Linux. auth.json keeps the OAuth client and the locked tokens; the key never touches the disk. No new packages: the Kit uses PowerShell, `security` and `secret-tool`, and the key only ever passes over stdin and stdout, never a command line. The key is read once per process.
+- When no keychain works (a Linux server with no keyring, a locked-down computer, a Mac over SSH), the tokens stay in auth.json with owner-only permissions, as before. Signing in never fails for want of a keychain. `DANDELION_KIT_SIGN_IN_STORE=file` forces the file.
+- On the first run after updating, a plain sign-in in auth.json is moved: the key is saved and read back, the tokens are locked and checked, and only then is the file rewritten, keeping every other field. If any step fails the file is left exactly as it was. A lock folder next to auth.json keeps two windows from moving it at once. Signing out clears the tokens and, when nothing else uses it, the key in the keychain.
+- DoctorReport adds optional `sign_in` (a new SignInStore shape: where, store, note), and dandelion_status returns `sign_in` too, so both say plainly which store is in use. Going back to an older version means signing in again.
+
 ## 1.1.5
 
 - Startup checks public stable releases with a bounded timeout and cached results. No content, account or device IDs are sent. Editing continues when offline.

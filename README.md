@@ -98,7 +98,7 @@ Dandelion Studio has eight local previews: Instagram, TikTok, YouTube, LinkedIn,
 ## Privacy
 
 - Editing and rendering happen on your computer. Your videos are not uploaded anywhere unless you choose to send them to Dandelion.
-- Signing in to Dandelion happens in your own browser. The Kit stores the sign-in on your computer in `~/.dandelion-kit/auth.json`, readable only by you. It never asks you to paste a password or key into the chat.
+- Signing in to Dandelion happens in your own browser. The Kit keeps the sign-in on your computer in `~/.dandelion-kit/auth.json`, readable only by you. When your computer has a system keychain (Windows Credential Manager, the macOS Keychain, or a Linux keyring), the sign-in in that file is locked with a key that only the keychain holds. With no keychain, the file is used as it is. `doctor` says which one is in use. Signing out clears both. It never asks you to paste a password or key into the chat.
 - Nothing is posted without your clear yes for that exact post.
 - Speech and face models (about 75 MB) are downloaded once into `~/.dandelion-kit/models`.
 
