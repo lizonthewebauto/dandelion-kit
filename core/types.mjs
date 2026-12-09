@@ -251,7 +251,17 @@ export const ASSET_KINDS = Object.freeze([
  * @property {{dir:string, whisper:boolean, yunet:boolean, speech_problem?:string}} models  Which model files are already downloaded, and why speech cannot run here if it cannot.
  * @property {string} home                 The kit home folder (DANDELION_KIT_HOME or ~/.dandelion-kit).
  * @property {DandelionState} dandelion
+ * @property {SignInStore} [sign_in]       Where the Dandelion sign-in is kept on this computer.
  * @property {string[]} next_steps         Plain sentences, in order.
+ */
+
+/**
+ * Where the Dandelion sign-in is kept. "keychain": the tokens in auth.json are locked with a key held by the system
+ * keychain. "file": the tokens are in auth.json, readable by the owner only, because no keychain works here.
+ * @typedef {object} SignInStore
+ * @property {'keychain'|'file'|'none'} where
+ * @property {string} [store]              windows-credential-manager, macos-keychain or linux-secret-service.
+ * @property {string} note                 One plain sentence for the person.
  */
 
 // ---------------------------------------------------------------------------

@@ -1,10 +1,10 @@
 // MCP client for Dandelion: one signed-in connection, proxy helpers for the tools the kit uses, and the account state the post card shows.
-// Sign-in lives in oauth.mjs, the token file in auth-store.mjs, file upload in upload.mjs, and the send flow in send.mjs.
+// Sign-in lives in oauth.mjs, the saved sign-in in auth-store.mjs (keychain in secure-store.mjs), file upload in upload.mjs, and the send flow in send.mjs.
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import * as log from '../../core/util/log.mjs';
-import { clearRecord, hasSavedSignIn } from './auth-store.mjs';
+import { clearRecord, hasSavedSignIn, signInStoreStatus } from './auth-store.mjs';
 import { DandelionError, NotSignedInError, kitVersion, mcpUrl, plainDandelionError } from './config.mjs';
 import { toDandelionPlatform, toKitPlatform } from './ids.mjs';
 import { KitAuthProvider, SIGN_IN_WINDOW_MS, explain, pendingSignIn, startSignIn } from './oauth.mjs';
@@ -24,7 +24,7 @@ let sessionPromise = null;
 
 async function openSession() {
   const url = mcpUrl();
-  if (!hasSavedSignIn(url)) throw new NotSignedInError();
+  if (!(await hasSavedSignIn(url))) throw new NotSignedInError();
   const provider = new KitAuthProvider({ serverUrl: url, interactive: false });
   const client = new Client({ name: 'dandelion-kit', version: kitVersion() }, { capabilities: {} });
   const transport = new StreamableHTTPClientTransport(new URL(url), { authProvider: provider });
@@ -247,7 +247,7 @@ export function invalidateState() {
  */
 export async function getState(options = {}) {
   const url = mcpUrl();
-  if (!hasSavedSignIn(url)) return { connected: false };
+  if (!(await hasSavedSignIn(url))) return { connected: false };
   const key = `${url}|${options.brandId ?? ''}`;
   if (!options.fresh && stateCache && stateCache.key === key && Date.now() - stateCache.at < STATE_TTL_MS) return stateCache.value;
   try {
@@ -308,7 +308,7 @@ function mapChannel(fallbackBrandId) {
  */
 export async function connect(options = {}) {
   const url = mcpUrl();
-  if (hasSavedSignIn(url) && !pendingSignIn()) {
+  if ((await hasSavedSignIn(url)) && !pendingSignIn()) {
     const state = await getState({ fresh: true });
     if (state.connected) return { connected: true, state };
   }
@@ -344,9 +344,18 @@ export function pendingConnect() {
   return flow ? { connect_url: flow.authUrl(), started_at: flow.startedAt } : null;
 }
 
-/** Forget the saved sign-in on this computer. */
+/** Forget the saved sign-in on this computer: the tokens in auth.json and, when nothing else uses it, the key in the keychain. */
 export async function signOut() {
   await closeSession();
   invalidateState();
   await clearRecord(mcpUrl(), true);
+}
+
+/** Where the sign-in is kept, in plain words. Never throws. */
+export function signInStore() {
+  try {
+    return signInStoreStatus(mcpUrl());
+  } catch {
+    return { where: /** @type {const} */ ('none'), note: 'No Dandelion sign-in is saved on this computer.' };
+  }
 }

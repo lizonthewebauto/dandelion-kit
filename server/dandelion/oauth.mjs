@@ -6,7 +6,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { UnauthorizedError } from '@modelcontextprotocol/sdk/client/auth.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import * as log from '../../core/util/log.mjs';
-import { clearRecord, readRecord, updateRecord } from './auth-store.mjs';
+import { clearRecord, readClient, readTokens, updateRecord } from './auth-store.mjs';
 import { DandelionError, NotSignedInError, kitVersion, mcpUrl, plainDandelionError } from './config.mjs';
 
 /** What Dandelion shows on its consent page, and how it recognizes the Kit. Do not change these strings. */
@@ -62,7 +62,7 @@ export class KitAuthProvider {
   }
 
   clientInformation() {
-    return readRecord(this.serverUrl).client;
+    return readClient(this.serverUrl);
   }
 
   /** @param {any} info */
@@ -70,8 +70,9 @@ export class KitAuthProvider {
     await updateRecord(this.serverUrl, (r) => ({ ...r, client: info }));
   }
 
+  /** Read on every call (cheap: the file, plus the keychain key cached for this process), so a sign-in renewed by another window is seen. */
   tokens() {
-    return readRecord(this.serverUrl).tokens;
+    return readTokens(this.serverUrl);
   }
 
   /** @param {any} tokens */

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { detectFfmpeg, installHint } from '../../core/media/ffmpeg.mjs';
 import { engineStatus, INTEL_MAC_MESSAGE, transformersModelStatus } from '../../core/transcribe/whisper.mjs';
 import { ensureDir, isFile, kitHome, modelsDir } from '../../core/util/fs.mjs';
-import { dandelionState } from '../lib/dandelion.mjs';
+import { dandelionSignInStore, dandelionState } from '../lib/dandelion.mjs';
 import { defineTool, ok } from '../lib/kit.mjs';
 
 const MIN_FREE_BYTES = 3 * 1024 * 1024 * 1024;
@@ -67,6 +67,7 @@ export async function buildDoctorReport() {
     },
     home: kitHome(),
     dandelion,
+    sign_in: await dandelionSignInStore(),
     next_steps: [],
   };
   report.ok = speechRuns && report.ffmpeg.found && report.ffmpeg.has_ass && report.ffmpeg.has_loudnorm && report.node.ok && report.disk.ok;
@@ -96,7 +97,7 @@ export const tool = defineTool({
   name: 'doctor',
   title: 'Check the kit',
   description:
-    'Check this computer for what the kit needs: ffmpeg, Node, disk space, the speech and face models, and whether Dandelion is signed in. Call it first in a new session. A missing ffmpeg is a status with the install command, not an error.',
+    'Check this computer for what the kit needs: ffmpeg, Node, disk space, the speech and face models, whether Dandelion is signed in, and where that sign-in is kept (the system keychain or a private file). Call it first in a new session. A missing ffmpeg is a status with the install command, not an error.',
   input: {},
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   async run() {

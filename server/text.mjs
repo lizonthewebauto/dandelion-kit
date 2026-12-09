@@ -89,6 +89,7 @@ function textDoctor(d) {
       ? `Dandelion: signed in${dl.workspace?.name ? ` as ${dl.workspace.name}` : ''}${dl.plan ? ` (${dl.plan} plan)` : ''}.`
       : 'Dandelion: not signed in. That is fine; you only need it to post.',
   );
+  if (r.sign_in?.note && r.sign_in.where !== 'none') lines.push(`Sign-in: ${r.sign_in.note}`);
   const steps = Array.isArray(r.next_steps) ? r.next_steps : [];
   if (steps.length) lines.push('', 'What to do next:', ...steps.map((s, i) => `${i + 1}. ${s}`));
   return lines.join('\n');
@@ -412,6 +413,7 @@ function textPost(d) {
   if (d.sent) return textSent(d.sent);
   if (d.dandelion) {
     const lines = [textDandelion(d.dandelion)];
+    if (d.sign_in?.note && d.sign_in.where !== 'none') lines.push(d.sign_in.note);
     if (d.connect_url) lines.push(`If the browser did not open, go to: ${d.connect_url}`);
     return lines.join('\n');
   }
