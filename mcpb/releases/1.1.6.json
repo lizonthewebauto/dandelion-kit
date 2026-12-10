@@ -1,0 +1,11 @@
+{
+  "version": "1.1.6",
+  "nativeBase": null,
+  "builtFresh": true,
+  "dependenciesUnchanged": true,
+  "assets": [
+    { "name": "dandelion-kit-1.1.6-darwin-arm64.mcpb", "sha256": "22b71f6543cd4fc84943a0b4680ac6c9f93e5935a1ca58c1004af83ce1b91b82", "bytes": 84883914 },
+    { "name": "dandelion-kit-1.1.6-darwin-x64.mcpb", "sha256": "d8c1bd2872555b33ebbbbd1473d9daad32a5ad5b3c561e612e07ebc92517122e", "bytes": 59884622 },
+    { "name": "dandelion-kit-1.1.6-win32-x64.mcpb", "sha256": "518b2f077e8c95b2603a91d061850280a5d82ecea26c9508dcf28bb3f00f730b", "bytes": 84412679 }
+  ]
+}
