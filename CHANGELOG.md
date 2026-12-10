@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.6 (2026-12-09)
 
 - The Dandelion sign-in is now locked with a key kept in the system keychain: Windows Credential Manager, the macOS Keychain, or the Secret Service (libsecret) on Linux. auth.json keeps the OAuth client and the locked tokens; the key never touches the disk. No new packages: the Kit uses PowerShell, `security` and `secret-tool`, and the key only ever passes over stdin and stdout, never a command line. The key is read once per process.
 - When no keychain works (a Linux server with no keyring, a locked-down computer, a Mac over SSH), the tokens stay in auth.json with owner-only permissions, as before. Signing in never fails for want of a keychain. `DANDELION_KIT_SIGN_IN_STORE=file` forces the file.
