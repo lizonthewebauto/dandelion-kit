@@ -19,6 +19,14 @@ export async function motionJob(key, start) {
   return job.state === 'done' ? job.result : { state: 'running', job: key, next: 'Call again with the same arguments to read this job. Do not start a second build.' };
 }
 
+// Review notes can change while the storyboard stays the same. Read them anew.
+export async function dispatchMotionAction(args, run = runMotionAction) {
+  if (['status', 'library', 'guide', 'source', 'read', 'save', 'approve', 'open_review', 'review'].includes(args.action)) return run(args);
+  const current = args.action === 'prepare' ? { hash: args.kit_project_id } : await run({ action: 'read', project: args.project });
+  const key = createHash('sha256').update(JSON.stringify({ ...args, version: current.hash })).digest('hex');
+  return motionJob(key, () => run(args));
+}
+
 export const tool = defineTool({
   name: 'video_editor', title: 'Edit with motion graphics',
   description: 'The full free video editor: themes, charts, 3D, animation, app visuals, effects, transitions, faceless local narration and recorded-video editing. Start with status, then library and guide. Save an actual storyboard, check it, sketch real scene previews and show them to the person. Only approve after their yes, passing the exact hash returned by read. Render needs that approval and runs output checks. Read and fix review notes; edits keep history and need fresh approval. Uses a separate MIT runtime installed by setup_video_editor. Long jobs return running; repeat the same call to join. No uploads or posting.',
@@ -48,10 +56,6 @@ export const tool = defineTool({
       }
       return result;
     };
-    if (['status', 'library', 'guide', 'source', 'read', 'save', 'approve', 'open_review'].includes(args.action)) return answer(await runMotionAction(args));
-    // Include the on-disk storyboard version so a revised video never joins a stale job.
-    const current = args.action === 'prepare' ? { hash: args.kit_project_id } : await runMotionAction({ action: 'read', project: args.project });
-    const key = createHash('sha256').update(JSON.stringify({ ...args, version: current.hash })).digest('hex');
-    return answer(await motionJob(key, () => runMotionAction(args)));
+    return answer(await dispatchMotionAction(args));
   },
 });

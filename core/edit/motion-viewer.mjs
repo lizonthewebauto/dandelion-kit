@@ -2,6 +2,7 @@
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { guardReadOnlyViewer } from './motion-viewer-guard.mjs';
 
 const viewers = new Map();
 export async function openMotionReview(root, project) {
@@ -26,7 +27,7 @@ export async function openMotionReview(root, project) {
     process.once('exit', () => child.kill());
   }
   const base = `http://127.0.0.1:${viewer.port}`;
-  return { review_url: `${base}/pipeline/review/?project=${project}`, storyboard_url: `${base}/pipeline/storyboard/?project=${project}`, library_url: `${base}/dashboard/`, note: 'These pages run on this computer. Keep the Kit open while you review. They are not a cloud link.' };
+  return { review_url: `${base}/pipeline/review/?project=${project}`, storyboard_url: `${base}/pipeline/storyboard/?project=${project}`, library_url: `${base}/dashboard/`, note: 'These pages are read-only and run on this computer. Ask your AI app to save notes, approve or render through Dandelion. Keep the Kit open while you review. They are not a cloud link.' };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[3] === '--serve') {
@@ -35,6 +36,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv[3] === '-
   await requireMotionSource(root);
   const { start } = await import(pathToFileURL(join(root, 'dashboard/serve.mjs')).href);
   const { server, port } = await start(0);
+  guardReadOnlyViewer(server);
   process.send?.({ port });
   process.once('disconnect', () => { server.close(); server.closeAllConnections?.(); process.exit(0); });
 }
