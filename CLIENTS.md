@@ -24,11 +24,13 @@ These are ways to add the server. Your app's rules may still block local tools o
 | --- | --- | --- |
 | Windows x64 | Source or Windows x64 `.mcpb` | Full Kit path checked, including Reels |
 | Apple silicon Mac | Source or Apple silicon `.mcpb` | Full Kit path checked, including Reels |
-| Intel Mac | Source or Intel `.mcpb` | Images and carousels work. Speech and Reel editing do not run yet. |
+| Intel Mac, macOS 13.3+ | Source or Intel `.mcpb` | CPU speech and face inference checked on macOS 14.8.7. Run doctor; full motion render verification is separate. |
 | Linux x64 or arm64 | Source | Setup route is provided. The full native runtime has not been checked on these systems. |
 | Windows ARM64 | Source | Setup route is provided. The full native runtime has not been checked on this system. |
 
 There is no Linux or Windows ARM64 `.mcpb` release file. A source route does not promise that every native package or video tool will work on that system. Run `doctor` and read its result.
+
+The full motion editor needs Node 22+, git, uv and ffmpeg. It draws browser graphics in software and runs speech on the CPU, so a dedicated GPU is not required for those paths. Some optional shader effects still need a working graphics backend; report a missing capability rather than substituting a plain shot. Intel Macs before macOS 13.3 do not load the compatibility binary. They need another speech backend and are not covered by full motion setup.
 
 ## Set up from a source copy
 

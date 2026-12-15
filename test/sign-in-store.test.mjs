@@ -274,7 +274,9 @@ test('move fails while writing the file: the file is left as it was and the new 
   const target = process.platform === 'win32' ? authFilePath() : home;
   chmodSync(target, process.platform === 'win32' ? 0o444 : 0o500);
   try {
-    assert.equal(await migrateSignIn(), 'failed');
+    // A read-only Windows file permits the lock but refuses the write. A read-only
+    // POSIX home refuses the lock itself, so the existing safe result is busy.
+    assert.equal(await migrateSignIn(), process.platform === 'win32' ? 'failed' : 'busy');
   } finally {
     chmodSync(target, process.platform === 'win32' ? 0o666 : 0o700);
   }

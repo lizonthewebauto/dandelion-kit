@@ -86,6 +86,7 @@ test('demo mode answers all 29 tools with text and, for tools with a card, the s
   try {
     /** @type {Record<string, Record<string, any>>} */
     const args = {
+      video_editor: { action: 'status' },
       analyze_samples: { paths: ['sample.jpg'] },
       save_style: { name: 'Sample', style: { carousel: { radius: 'sharp' } } },
       open_video: { path: 'x.mp4' },

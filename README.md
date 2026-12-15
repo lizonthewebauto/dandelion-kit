@@ -38,6 +38,8 @@ You need Node.js 20.9.0 or newer. The first start installs the Kit's own package
 
 ## What you can do
 
+- **Make a full visual edit.** The motion editor adds themes, animated titles, explanatory charts and diagrams, 3D, split layouts, effects, transitions, sound and free local narration. Your AI plans from your actual words, shows real scene previews, and waits for your yes. It checks the finished video. The first motion setup downloads about 1 GB and needs Node 22+, git, uv and ffmpeg. The smaller caption editor is still available when you choose it. See [how the full editor works](docs/motion-editor.md).
+
 - **Edit a video into a Reel.** A transcript, a breath-safe rough cut, caption styles, punch-ins, loudness, sound effects and quality checks on the finished file. Plan first, then build once. Make 2 to 4 variants of the same speech.
 - **Make carousels and images.** Twelve clean layouts and a tiny `brand.json` (colors, handle, fonts). JPEG output at 1080 by 1350, 1080 by 1080 or 1080 by 1920. Text that does not fit is refused with the field name and the limit, never cut quietly.
 - **Teach it your style.** Show it one image or video you like. It measures the sample, your AI looks at it, and you choose which parts to save.
@@ -58,7 +60,7 @@ You need Node.js 20.9.0 or newer. The first start installs the Kit's own package
 
 Every tool result is complete text with exact file paths, so nothing depends on a card being drawn.
 
-Windows x64 and Apple silicon Macs have been checked with the full Kit. Intel Macs can make images and carousels; speech tools and Reel editing do not run on them yet. Linux x64, Linux arm64 and Windows ARM64 have a source setup route, but their full native runtime has not been checked. There are no Linux or Windows ARM64 `.mcpb` files.
+Windows x64 and Apple silicon Macs have been checked with the full Kit. Intel Macs on macOS 13.3+ now have a separate CPU path for speech and face tracking, verified on macOS 14.8.7. Full motion rendering is checked separately from speech readiness; read [the verification limits](docs/motion-editor.md). Earlier macOS versions need another speech backend and do not have full motion setup. Windows x64 needs Windows 10 or newer. Linux x64, Linux arm64 and Windows ARM64 have a source setup route, but their full native runtime has not been checked. There are no Linux or Windows ARM64 `.mcpb` files.
 
 A browser or phone cannot start this local server on its own. Use a local MCP app or a supported remote view of a local session. See [client routes and limits](CLIENTS.md).
 
@@ -91,7 +93,7 @@ Dandelion Studio has eight local previews: Instagram, TikTok, YouTube, LinkedIn,
 
 ## What is inside
 
-- An MCP server named `dandelion-kit` with 29 tools and 8 visual cards.
+- An MCP server named `dandelion-kit` with 31 tools and 8 visual cards.
 - Three skills: `reels-editor`, `carousel-maker` and `post-anything`.
 - A session-start hook (Claude Code) and `AGENTS.md` (Codex) that carry one standing rule: whenever the agent makes social content, it calls `offer_post` and shows the card, and it never posts without your yes.
 

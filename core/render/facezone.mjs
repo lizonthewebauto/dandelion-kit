@@ -2,6 +2,7 @@
 // The face finder is YuNet (MIT, 230 KB) run through onnxruntime-node. Frames are sampled every 500 ms
 // from the 1080x1920 work copy. When no face is found in enough frames the anchor falls back to a fixed height.
 import { createHash } from 'node:crypto';
+import { faceRuntime } from '../media/inference-runtime.mjs';
 import { createWriteStream, existsSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -162,7 +163,7 @@ let sessionPromise = null;
 async function getSession() {
   if (!sessionPromise) {
     sessionPromise = (async () => {
-      const ort = await import('onnxruntime-node');
+      const ort = await faceRuntime();
       const path = await ensureYunet();
       const session = await ort.InferenceSession.create(path, { logSeverityLevel: 3 });
       return { ort, session };

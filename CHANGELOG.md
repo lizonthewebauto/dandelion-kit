@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 (2026-12-15)
+
+- Added `video_editor` and `setup_video_editor` to the shared tool list and motion readiness to `DoctorReport`.
+- The default full-edit skill now uses the public MIT motion runtime for actual graphics, themes, layouts, effects, transitions and optional local narration. Native rough cuts and source words transfer without burning in a second caption track.
+- Added executable creative structure checks, real preview and output checks, exact-version approval, immutable storyboard history and joined background jobs. Simple caption edits remain an explicit choice.
+
+- Intel Mac speech and face tracking use a separate pinned CPU runtime on macOS 13.3+. Windows keeps its current CPU path. Optional local narration has an Intel-compatible ONNX pin.
+- Real previews are returned as JPEG image blocks; a local review page supports timeline notes and storyboard review.
+
+
 ## 1.1.6 (2026-12-09)
 
 - The Dandelion sign-in is now locked with a key kept in the system keychain: Windows Credential Manager, the macOS Keychain, or the Secret Service (libsecret) on Linux. auth.json keeps the OAuth client and the locked tokens; the key never touches the disk. No new packages: the Kit uses PowerShell, `security` and `secret-tool`, and the key only ever passes over stdin and stdout, never a command line. The key is read once per process.

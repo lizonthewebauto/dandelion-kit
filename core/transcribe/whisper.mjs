@@ -19,6 +19,7 @@ import { probeAudio } from '../media/probe.mjs';
 import { ensureDir, isFile, makeTempDir, modelsDir } from '../util/fs.mjs';
 import * as log from '../util/log.mjs';
 import { makeTranscript, normalizeWords } from './types.mjs';
+import { speechRuntime, compatibilityRuntimeSupported } from '../media/inference-runtime.mjs';
 
 /**
  * The transformers.js models. The "_timestamped" exports carry the cross attentions that word
@@ -206,12 +207,12 @@ export function transformersModelStatus() {
   return { dir, base: has(TRANSFORMERS_MODELS.base), tiny: has(TRANSFORMERS_MODELS.tiny) };
 }
 
-/** onnxruntime-node ships no Intel Mac files since 1.24, so transformers.js cannot load there. */
-export function transformersCanRun(os = process.platform, arch = process.arch) {
-  return !(os === 'darwin' && arch === 'x64');
+/** Intel Macs use the separate pinned CPU runtime. */
+export function transformersCanRun(os = process.platform, arch = process.arch, kernel) {
+  return ['darwin', 'win32', 'linux'].includes(os) && ['x64', 'arm64'].includes(arch) && compatibilityRuntimeSupported(os, arch, kernel);
 }
 export const INTEL_MAC_MESSAGE =
-  'Turning speech into text does not work on an Intel Mac yet, so reels cannot be edited on this computer. Carousels, images and posting still work.';
+  'The CPU speech runtime needs macOS 13.3 or newer on an Intel Mac. Earlier systems need whisper-cli and a ggml speech model. Check doctor for the available speech engines.';
 
 /**
  * What each engine can do right now.
@@ -286,7 +287,7 @@ async function getPipeline(modelId, onProgress, quiet) {
   let pending = pipelines.get(modelId);
   if (!pending) {
     pending = (async () => {
-      const { pipeline, env } = await import('@huggingface/transformers');
+      const { pipeline, env } = await speechRuntime();
       env.cacheDir = ensureDir(modelsDir());
       env.allowLocalModels = false;
       const lastShown = new Map();

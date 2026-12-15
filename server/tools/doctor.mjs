@@ -1,4 +1,5 @@
 import { studioUpdateStatus } from '../../core/util/updates.mjs';
+import { motionStatus } from '../../core/edit/motion-editor.mjs';
 import { statfs } from 'node:fs/promises';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -48,6 +49,7 @@ export async function buildDoctorReport() {
   const report = {
     ok: false,
     updates: await studioUpdateStatus(),
+    motion_editor: await motionStatus(),
     ffmpeg: {
       found: ff.found,
       ...(ff.path ? { path: ff.path } : {}),

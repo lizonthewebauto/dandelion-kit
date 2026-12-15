@@ -190,14 +190,15 @@ test('model ids use the timestamped exports', () => {
   assert.match(TRANSFORMERS_MODELS.tiny, /^onnx-community\/whisper-tiny_timestamped$/);
 });
 
-test('engineStatus lists the three engines in preference order, and transformers runs everywhere but an Intel Mac', async () => {
+test('engineStatus lists the three engines in preference order, including the Intel Mac CPU path', async () => {
   const status = await engineStatus();
   assert.deepEqual(
     status.map((e) => e.id),
     [...TRANSCRIBE_ENGINES],
   );
   assert.equal(status.find((e) => e.id === 'transformers')?.available, transformersCanRun());
-  assert.equal(transformersCanRun('darwin', 'x64'), false);
+  assert.equal(transformersCanRun('darwin', 'x64', '22.4.0'), true);
+  assert.equal(transformersCanRun('darwin', 'x64', '21.6.0'), false);
   assert.equal(transformersCanRun('darwin', 'arm64'), true);
   assert.equal(transformersCanRun('win32', 'x64'), true);
 });

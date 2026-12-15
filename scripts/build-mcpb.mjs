@@ -53,7 +53,7 @@ function folderSize(dir) {
 function pruneOtherPlatforms(staging) {
   const keepOs = process.platform;
   const keepArch = process.arch;
-  const ort = join(staging, 'node_modules', 'onnxruntime-node', 'bin');
+  for (const ort of [join(staging, 'node_modules', 'onnxruntime-node', 'bin'), join(staging, 'node_modules', '@huggingface', 'transformers-compat', 'node_modules', 'onnxruntime-node', 'bin')]) {
   if (existsSync(ort)) {
     for (const napi of readdirSync(ort)) {
       const napiDir = join(ort, napi);
@@ -67,6 +67,7 @@ function pruneOtherPlatforms(staging) {
         }
       }
     }
+  }
   }
 }
 

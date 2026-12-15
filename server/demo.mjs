@@ -103,6 +103,9 @@ export function newDemoServerState() {
  */
 export async function demoOutcome(name, args, state) {
   switch (name) {
+    case 'video_editor':
+    case 'setup_video_editor':
+      return ok({ demo: true, ready: false }, 'Demo only. The full video editor uses real local setup, storyboards and render checks. Nothing was installed or rendered.');
     case 'analyze_samples':
       return ok({ images: [], videos: [], skipped: [] }, 'This is a sample answer. Real samples stay on this computer.');
     case 'save_style':

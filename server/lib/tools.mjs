@@ -1,6 +1,8 @@
 import { tool as analyze_samples } from '../tools/analyze_samples.mjs';
 import { tool as save_style } from '../tools/save_style.mjs';
 import { tool as list_styles } from '../tools/list_styles.mjs';
+import { tool as video_editor } from '../tools/video_editor.mjs';
+import { tool as setup_video_editor } from '../tools/setup_video_editor.mjs';
 // Every tool, in the order of TOOL_NAMES. server/index.mjs registers exactly these.
 import { TOOL_NAMES } from '../../core/types.mjs';
 import { tool as approve_post } from '../tools/approve_post.mjs';
@@ -31,6 +33,7 @@ import { tool as update_shot_plan } from '../tools/update_shot_plan.mjs';
 import { tool as update_slides } from '../tools/update_slides.mjs';
 
 const BY_NAME = {
+  video_editor, setup_video_editor,
   analyze_samples, save_style, list_styles,
   doctor,
   usage_reporting,

@@ -1,0 +1,33 @@
+# Full free video editing
+
+Owner request, December 15, 2026: Dandelion's default edits were too plain, with too little creative visual activity. The free lead magnet must use its editing capabilities in the actual workflow.
+
+The basic ffmpeg editor keeps its cut, transcript, source voice, styles and caption path. The default creative workflow now transfers that clean cut and timed words to a separate MIT ContentSkills runtime pinned to `e3e234cd48cd545a96ed61061bcf9731d7d590b7`. Nothing from the private licensed ATHENA editor is shipped or imported.
+
+## Runtime and tools
+
+`setup_video_editor` installs a sparse, pinned public source checkout, local voice, effects and a render browser. Source, dependencies and media projects have separate homes. `DANDELION_MOTION_ROOT` selects the runtime; `DANDELION_MOTION_PROJECTS` selects the media folder. Default homes are under the person's Dandelion folder. ATHENA engineering QA uses the verified external content volume. The default install omits upstream agent instructions, posting playbooks and author/gallery footage. It requires Node 22, git, uv, ffmpeg and 4 GB free. The basic editor keeps its existing Node support.
+
+`video_editor` exposes status, live library discovery, reference/component source reading, native-cut transfer, storyboard saving/history, validation, real sketch previews, exact-version approval, render, output checks, timestamp frames, review notes and optional local narration. Long jobs are joined by content hash. Storyboard edits invalidate approval even after an earlier final. No upload, posting or paid narration route is exposed by these tools.
+
+Library coverage matches the earlier public snapshot used for ATHENA's upgrade: 17 themes and six UI visual kits, including shared and inherited components. The library supplies text, cards, charts, 3D, animation, captions, fonts, synthesized sound, lighting, picture effects, segmentation, signature moments and transitions. The five template source families are included. Catalog counts overlap across themes. A catalog entry is not proof of a valid prop combination or a successful render on a given computer.
+
+## Creative defaults and enforcement
+
+The editor skill routes full edits through the motion path. Captions and zooms remain an explicit simple-edit option. Its executable creative gate requires a semantic visual plan, a first-second opening, meaningful moments at most 3.2 seconds apart, at least three visual kinds for six beats, and at least one-third explanatory picture beats. It checks before approval and render. The upstream plan check verifies that planned pieces exist and appear in the storyboard, plus placement and readability. Render runs output QA and propagates any failure. The person can explicitly choose a calm edit.
+
+The agent still owns creative judgment: read the complete words, plan the visual meaning, choose relevant pieces, replace all sample data, inspect previews, listen to the output, and revise. These gates reject weak structure; they cannot prove taste, humor or engagement with an audience. There is no guaranteed performance claim.
+
+## Older computers and browser access
+
+The Intel Mac CPU path uses a separate Transformers 3.8.1 / ONNX Runtime 1.21.0 installation for speech and face inference. Its actual Mach-O minimum is macOS 13.3, checked before loading it. Windows keeps the current CPU runtime. The full motion setup needs Node 22 and uses a separate Python ONNX 1.23.2 pin for Intel local narration. Browser graphics use software rendering. Optional GPU shader support remains device-specific. Intel macOS 10.15 through 12 support needs a separate backend and is not claimed by this release.
+
+ChatGPT web does not start this local stdio Kit directly. Supported connections use a hosted MCP endpoint or Secure MCP Tunnel, subject to OpenAI account/workspace support. A tunnel still runs on the user's computer. Dandelion's existing hosted posting MCP is not a hosted version of this renderer. A true cloud editor needs its own customer upload/storage boundary, job queue, isolated workers, retention and rendering budget. No such hosting or spend is added here. Never use Viroll's private app resources or the personal ATHENA renderer for that service.
+
+Official connection reference, checked December 15, 2026: https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt .
+
+## Shipping and checks
+
+The plugin source ships through this repository. Desktop bundles must also be rebuilt and released for each supported platform, and existing hosts need their normal update and restart. A Git push alone does not update a running MCP server or an old desktop bundle. The install doc is unchanged by this addition. Verification receipts must distinguish unit/type checks, actual runtime readiness, real renders, visual/audio review, plugin source and each installer platform.
+
+Public source: https://github.com/blotato/contentskills/tree/e3e234cd48cd545a96ed61061bcf9731d7d590b7 . The runtime retains the upstream MIT license and third-party notices; fonts, models and source media keep their individual licenses.

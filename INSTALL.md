@@ -147,7 +147,9 @@ Video needs ffmpeg with captions and loudness support. Install it when missing a
 
 If the system asks for an admin password, the person enters it in that system prompt, never in chat. Check the result with doctor. Do not make a sample post or run a video edit just to prove installation.
 
-Intel Macs support images, carousels and posting. Speech and Reel editing do not run there yet. State that limit. Do not claim full video support on Intel. A source install on another system is not proof that every native package works.
+Intel Macs on macOS 13.3 or newer use the included CPU compatibility runtime for speech and face tracking. Real speech and face inference have been checked on macOS 14.8.7 Intel. Earlier macOS versions do not use that native binary: they need a separately available whisper-cli and ggml model for speech, and full motion setup is held. Do not promise full support on those earlier systems. Windows x64 keeps the current CPU path; Windows 10 or newer and a compatible Node build are needed. A source install is not proof that every native package works.
+
+For the full creative video editor, read `skills/reels-editor/SKILL.md`. Call `video_editor` with `action: status`. Explain its one-time download of about 1 GB, then call `setup_video_editor` when needed. It needs Node 22+, git, uv, ffmpeg and 4 GB free. Wait for its actual ready result. The full path adds animated titles, charts, diagrams, 3D, effects, transitions, split layouts, sound and optional free local narration. It plans from the words, shows real previews, gets approval and checks the finished video. A missing motion runtime is a hold to explain, not permission to quietly produce a plain caption edit.
 
 Speech and face models download locally when the first video edit needs them. Tell the person before that download. Do not borrow another person's models, settings or sign-in files.
 

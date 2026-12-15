@@ -57,6 +57,7 @@ test('create, load, save, list', async () => {
 
   await new Promise((r) => setTimeout(r, 5));
   const b = await store.createProject({ type: 'video', title: 'Second' });
+  await new Promise((r) => setTimeout(r, 5)); // Save in a later millisecond than b's creation.
   a.title = 'First, renamed';
   await store.saveProject(a);
   const list = await store.listProjects();

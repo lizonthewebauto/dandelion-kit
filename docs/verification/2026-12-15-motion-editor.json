@@ -1,0 +1,39 @@
+{
+  "version": "1.3.0",
+  "date": "2026-12-15",
+  "scope": "Default creative video workflow and older Intel/Windows CPU compatibility",
+  "publicMotionSource": {
+    "repository": "https://github.com/blotato/contentskills",
+    "commit": "e3e234cd48cd545a96ed61061bcf9731d7d590b7",
+    "license": "MIT",
+    "personalLicensedEngineIncluded": false
+  },
+  "checks": {
+    "regression": { "total": 502, "passed": 500, "failed": 0, "skipped": 2, "skipReasons": ["Intel-only face inference on an Apple silicon host", "missing-ffmpeg simulation on a host with ffmpeg"] },
+    "finalFocusedProtocolAndTypes": { "passed": 29, "failed": 0 },
+    "finalNativeAndMotionChecks": { "passed": 25, "failed": 0 },
+    "typescript": "pass",
+    "copy": "pass",
+    "windowsRealSpeech": "pass",
+    "intelRealSpeech": "pass on x86_64 macOS 14.8.7",
+    "intelFaceInference": "pass on real decoded frames",
+    "intelVoiceDependencyProbe": "pass: Kokoro imports and ONNX Runtime 1.23.2 CPU provider",
+    "bundleRuntimeFilesCompared": { "win32-x64": 177, "darwin-x64": 177, "darwin-arm64": 177 },
+    "unpackedBundleSpeech": { "win32-x64": "pass", "darwin-x64": "pass", "darwin-arm64": "not separately run" },
+    "render": { "host": "Apple silicon Mac", "width": 1080, "height": 1920, "fps": 30, "seconds": 9, "lufs": -14.4, "truePeakDbtp": -2.3, "checks": "PASS", "actualComponents": ["kinetic title", "bar chart", "3D panel ring", "local af_maple narration", "synthesized sound", "zoom_blur effect", "strip_wipe shader transition"], "decodedFramesReviewed": true },
+    "independentHeardTranscript": "make the opening move. show three steps clearly. then change the view.",
+    "nativeTransfer": { "status": "pass", "keptWords": 28, "durationMs": 9470, "exactWordAndTimeTransfer": true, "noFaceClipHandled": true },
+    "mcp": { "guide": "pass", "realJpegPreviewBlock": "pass", "reviewPageHttp": 200, "storyboardPageHttp": 200, "attachedLocalMediaHttp": 200 },
+    "appInstallDocumentTests": { "passed": 8, "failed": 0 }
+  },
+  "limits": [
+    "Full Intel motion rendering is not certified; shared-drive admission reported 13 GiB available against a 20 GiB reserve.",
+    "Intel CPU binary minimum macOS 13.3 was measured from its Mach-O header. Earlier operating systems need another backend and are not covered by full setup.",
+    "Windows x64 CPU checks ran on the available Windows host; Windows 10 hardware was not separately exercised.",
+    "Fresh local narration dependency imports passed on Intel; Intel neural inference was not separately rendered.",
+    "Representative library renders do not certify every component or property combination. Actual scene previews, sound and output checks remain required.",
+    "Source renderer QA warned about a small chart footer and missing built-in listen-back. The separate Dandelion listen-back test passed for the canary.",
+    "Cloud rendering is not shipped. ChatGPT web needs a supported hosted MCP connection or Secure MCP Tunnel; the tunnel still uses the local computer.",
+    "Running hosts must update through their normal trust flow and restart; a source push alone does not update a running MCP process."
+  ]
+}
