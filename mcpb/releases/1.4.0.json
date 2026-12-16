@@ -1,0 +1,22 @@
+{
+  "version": "1.4.0",
+  "created": "2026-12-16T17:06:14.689Z",
+  "source": "lizonthewebauto/dandelion-kit",
+  "assets": [
+    {
+      "name": "dandelion-kit-1.4.0-darwin-arm64.mcpb",
+      "sha256": "48de5abf5fe2c593634e7b6e142ca7bd61a4309a7d9147fb07b8c3ec796b15ed",
+      "bytes": 126399530
+    },
+    {
+      "name": "dandelion-kit-1.4.0-darwin-x64.mcpb",
+      "sha256": "774c210948f68268282c914047476d9aebbbd5458bcbf8735887b649d40480c1",
+      "bytes": 103546804
+    },
+    {
+      "name": "dandelion-kit-1.4.0-win32-x64.mcpb",
+      "sha256": "c3f63a4c1089c56b3cdb3f55b9c8bd4a1eb199b715033df4c4350445898d1a45",
+      "bytes": 133371435
+    }
+  ]
+}

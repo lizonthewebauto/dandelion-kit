@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 (2026-12-16)
+
+- Save now draws a short opening, fills missing text cues, reframes a speaker and stages supplied picture details or moving clip cards. Shot accents and short reveals follow the spoken beats. New projects rotate treatments.
+- Check, approve and render now compare the plan with selected layers and source timings through the end of the cut. Repair notes point to missed moments and repeated pictures.
+- Render inspects the decoded first frame, visual holds and reported label sizes before delivering a file.
+- Optional local feedback accepts measured analytics for completed edits and flags recurring dips in comparable posts. No performance predictions or uploads.
+
 ## 1.3.0 (2026-12-15)
 
 - Added `video_editor` and `setup_video_editor` to the shared tool list and motion readiness to `DoctorReport`.

@@ -21,7 +21,7 @@ export async function motionJob(key, start) {
 
 export const tool = defineTool({
   name: 'video_editor', title: 'Edit with motion graphics',
-  description: 'The full free video editor: themes, charts, 3D, animation, app visuals, effects, transitions, faceless local narration and recorded-video editing. Start with status, then library and guide. Save an actual storyboard, check it, sketch real scene previews and show them to the person. Only approve after their yes, passing the exact hash returned by read. Render needs that approval and runs output checks. Read and fix review notes; edits keep history and need fresh approval. Uses a separate MIT runtime installed by setup_video_editor. Long jobs return running; repeat the same call to join. No uploads or posting.',
+  description: 'The full free video editor: themes, charts, 3D, animation, app visuals, effects, transitions, faceless local narration and recorded-video editing. Start with status, then library and guide. Save an actual storyboard. Inspect changes, repair direction.revision_needed, check the selected cut and show real sketches. Use feedback only with measured analytics for a delivered final. Only approve after their yes, passing the exact hash returned by read. Render needs that approval and runs output checks. Read and fix review notes; edits keep history and need fresh approval. Uses a separate MIT runtime installed by setup_video_editor. Long jobs return running; repeat the same call to join. No uploads or posting.',
   input: {
     action: z.enum(/** @type {[string, ...string[]]} */ (/** @type {unknown} */ (MOTION_ACTIONS))),
     project: z.string().optional(),
@@ -29,6 +29,10 @@ export const tool = defineTool({
     path: z.string().optional().describe('For source: a library, template or guide source file. For attach: a local image, B-roll, proof or sound file supplied by the person.'),
     offset: z.number().int().nonnegative().default(0).describe('For source: continue at next_offset when the previous answer has one.'),
     storyboard: z.record(z.string(), z.unknown()).optional(),
+    feedback: z.object({
+      platform: z.string().min(1), account: z.string().min(1), post_id: z.string().min(1), source: z.string().min(1),
+      views: z.number().int().positive(), average_watch_seconds: z.number().nonnegative(), drop_seconds: z.number().nonnegative().optional(),
+    }).optional().describe('For feedback only, real measured post analytics for the final hash. Stored locally.'),
     approved: z.boolean().optional(), hash: z.string().optional(),
     quality: z.enum(['draft', 'final']).default('draft'),
     theme: z.string().optional(), query: z.string().optional(), limit: z.number().int().min(1).max(100).default(40),
@@ -48,7 +52,7 @@ export const tool = defineTool({
       }
       return result;
     };
-    if (['status', 'library', 'guide', 'source', 'read', 'save', 'approve', 'open_review'].includes(args.action)) return answer(await runMotionAction(args));
+    if (['status', 'library', 'guide', 'source', 'read', 'save', 'approve', 'open_review', 'feedback'].includes(args.action)) return answer(await runMotionAction(args));
     // Include the on-disk storyboard version so a revised video never joins a stale job.
     const current = ['prepare', 'attach'].includes(args.action) ? { hash: args.kit_project_id ?? args.path } : await runMotionAction({ action: 'read', project: args.project });
     const key = createHash('sha256').update(JSON.stringify({ ...args, version: current.hash })).digest('hex');

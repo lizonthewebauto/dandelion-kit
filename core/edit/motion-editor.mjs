@@ -6,13 +6,17 @@ import { join, relative, resolve, isAbsolute, sep } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { kitHome, writeJson } from '../util/fs.mjs';
-import { requireCreativePlan } from './motion-creative.mjs';
+import { requireCreativePlan, resolveTimeline } from './motion-creative.mjs';
+import { directStoryboard } from './motion-director.mjs';
+import { inspectMaster } from './motion-inspect.mjs';
+import { recordFeedback } from './motion-feedback.mjs';
+import { attachment } from './motion-art.mjs';
 import { MOTION_GUIDE } from './motion-guide.mjs';
 import { requireFreeSpace } from '../util/disk.mjs';
 
 export const MOTION_COMMIT = 'e3e234cd48cd545a96ed61061bcf9731d7d590b7';
 export const MOTION_SOURCE = 'https://github.com/blotato/contentskills.git';
-export const MOTION_ACTIONS = Object.freeze(['status', 'library', 'guide', 'source', 'attach', 'prepare', 'read', 'save', 'check', 'sketch', 'approve', 'render', 'review', 'open_review', 'frames', 'voice']);
+export const MOTION_ACTIONS = Object.freeze(['status', 'library', 'guide', 'source', 'attach', 'prepare', 'read', 'save', 'check', 'sketch', 'approve', 'render', 'review', 'open_review', 'frames', 'voice', 'feedback']);
 export const motionRoot = () => resolve(process.env.DANDELION_MOTION_ROOT || join(kitHome(), 'motion-editor', MOTION_COMMIT));
 export const motionProjects = () => resolve(process.env.DANDELION_MOTION_PROJECTS || join(kitHome(), 'motion-projects'));
 
@@ -139,8 +143,11 @@ export function motionHash(storyboard) { return createHash('sha256').update(JSON
 /** Immutable storyboard history and exact-version approval, including edits after a first render. */
 export async function saveMotionStoryboard(root, name, storyboard) {
   const dir = motionProjectPath(name, root);
-  const next = validateMotionStoryboard(storyboard);
+  const input = validateMotionStoryboard(storyboard);
   await mkdir(join(dir, 'history'), { recursive: true });
+  const timeline = await resolveTimeline(root, dir, input);
+  const { board: next, direction } = await directStoryboard(root, dir, name, input, timeline, motionProcess);
+  validateMotionStoryboard(next);
   const file = join(dir, 'storyboard.json');
   if (existsSync(file)) {
     const old = JSON.parse(await readFile(file, 'utf8'));
@@ -148,14 +155,14 @@ export async function saveMotionStoryboard(root, name, storyboard) {
   }
   await writeJson(file, next);
   if (next.visual_plan) await writeJson(join(dir, 'plan.json'), next.visual_plan);
-  return { project: name, storyboard: next, hash: motionHash(next), next: 'Check and sketch this version, then show it to the person before approval.' };
+  return { project: name, storyboard: next, direction, hash: motionHash(next), next: direction.ready_for_check ? 'Check and sketch this version, then show it to the person before approval.' : 'Repair the listed moments, save again and check the revised cut.' };
 }
 
 /** Runs only this allowlist, never commands or scripts supplied by the agent or a storyboard.
- * @param {{action:string,project?:string,storyboard?:any,approved?:boolean,hash?:string,quality?:string,times?:number[],theme?:string,query?:string,limit?:number,path?:string,kit_project_id?:string,offset?:number}} options
+ * @param {{action:string,project?:string,storyboard?:any,approved?:boolean,hash?:string,quality?:string,times?:number[],theme?:string,query?:string,limit?:number,path?:string,kit_project_id?:string,offset?:number,feedback?:any}} options
  * @returns {Promise<Record<string, any>>}
  */
-export async function runMotionAction({ action, project, storyboard, approved, hash, quality = 'draft', times = [], theme, query, limit, path, kit_project_id, offset = 0 }) {
+export async function runMotionAction({ action, project, storyboard, approved, hash, quality = 'draft', times = [], theme, query, limit, path, kit_project_id, offset = 0, feedback }) {
   if (!MOTION_ACTIONS.includes(action)) throw new Error('Choose a supported video editor action.');
   if (action === 'status') return motionStatus();
   const root = await requireMotionSource();
@@ -188,15 +195,24 @@ export async function runMotionAction({ action, project, storyboard, approved, h
   const current = JSON.parse(await readFile(join(dir, 'storyboard.json'), 'utf8'));
   validateMotionStoryboard(current);
   const currentHash = motionHash(current);
+  if (action === 'feedback') {
+    if (!hash || !/^[a-f0-9]{64}$/.test(hash)) throw new Error('Use the full hash of a final checked edit.');
+    const receipt = JSON.parse(await readFile(join(dir, 'out', 'dandelion-final-' + hash + '.json'), 'utf8').catch(() => '{}'));
+    if (receipt.hash !== hash || !(receipt.duration > 0)) throw new Error('Use a final delivery receipt from this project.');
+    return recordFeedback(root, project, receipt, feedback);
+  }
+  if (['check','approve','render'].includes(action)) {
+    requireCreativePlan(current, await resolveTimeline(root, dir, current));
+    for (const beat of current.visual_plan.beats) if (beat.proof) await attachment(dir, project, beat.proof.asset_url);
+    if (current.plan !== 'plan.json' || motionHash(JSON.parse(await readFile(join(dir, 'plan.json'), 'utf8'))) !== motionHash(current.visual_plan)) throw new Error('The plan differs from this cut. Save the complete storyboard again.');
+  }
   if (action === 'read') return { project, storyboard: current, hash: currentHash, history: existsSync(join(dir, 'history')) ? readdirSync(join(dir, 'history')) : [] };
   if (action === 'approve') {
-    requireCreativePlan(current);
     if (approved !== true || hash !== currentHash) throw new Error('Show the current storyboard and get a yes. Pass approved:true and its exact hash.');
     await motionScript(root, 'check.mjs', [String(project)]);
     await writeJson(join(dir, 'dandelion-approval.json'), { hash: currentHash, at: new Date().toISOString() });
   }
   if (action === 'render') {
-    requireCreativePlan(current);
     const approval = JSON.parse(await readFile(join(dir, 'dandelion-approval.json'), 'utf8').catch(() => '{}'));
     if (approval.hash !== currentHash) throw new Error('This storyboard needs approval. Show this version and get a yes before making the video.');
     const seconds = current.footage?.duration ?? (current.shots ?? []).reduce((sum, shot) => sum + (shot.duration ?? String(shot.narration ?? '').split(/\s+/).length / 2.5 + 1), 0);
@@ -213,15 +229,17 @@ export async function runMotionAction({ action, project, storyboard, approved, h
   const [script, ...args] = commands[action];
   const output = await motionScript(root, script, args, { timeout: action === 'render' ? 3600000 : 600000,
     env: { ...process.env, CONTENTSKILLS_SETTINGS: join(root, 'settings/dandelion.json'), CONTENTSKILLS_JOBS: '1', CONTENTSKILLS_COMPOSITORS: '1' } });
-  let file;
+  let file, review;
   if (action === 'render') {
+    review = await inspectMaster(dir, current, currentHash);
     file = join(dir, 'out', `dandelion-${currentHash.slice(0, 16)}-${quality}.mp4`);
     if (quality === 'draft') await motionProcess('ffmpeg', ['-v', 'error', '-y', '-i', join(dir, 'out/cut.mp4'), '-vf', 'scale=540:960', '-c:v', 'libx264', '-preset', 'fast', '-crf', '25', '-c:a', 'copy', '-movflags', '+faststart', file], { timeout: 600000 });
     else await copyFile(join(dir, 'out/cut.mp4'), file);
     if (quality === 'final') {
+      await writeJson(join(dir, 'out', 'dandelion-final-' + currentHash + '.json'), review);
       const { usageReporter } = await import('../util/usage-reporting.mjs');
       await usageReporter.firstUse().catch(() => {}); // Existing opt-in only; reporting never reverses a completed render.
     }
   }
-  return { project, action, hash: currentHash, output, folder: dir, file };
+  return { project, action, hash: currentHash, output, folder: dir, file, review };
 }

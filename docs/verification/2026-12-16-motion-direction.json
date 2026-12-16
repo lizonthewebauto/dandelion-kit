@@ -1,0 +1,68 @@
+{
+  "version": "1.4.0",
+  "date": "2026-12-16",
+  "runtimeCommit": "e3e234cd48cd545a96ed61061bcf9731d7d590b7",
+  "tests": {
+    "suite": "npm test on Apple silicon",
+    "passed": 505,
+    "skipped": 2,
+    "failed": 0,
+    "windowsFocused": 16,
+    "types": "pass",
+    "copy": "pass"
+  },
+  "engineeringFixtures": [
+    {
+      "kind": "local narration, title on frame zero, chart, automatic transition, 3D payoff",
+      "platform": "darwin-arm64",
+      "sha256": "d5f1605a14be0127f75e9d3c8725162a295e520c466f5627323f73727b2a0074",
+      "size": "1080x1920",
+      "fps": 30,
+      "duration": 9,
+      "firstFrameLumaRange": 216,
+      "sampledFrames": 36,
+      "graphicTextLabelsReportedExcludingClock": 0,
+      "lufs": -14.4,
+      "truePeak": -2.3,
+      "soundEffects": 5,
+      "qa": "PASS",
+      "independentTranscript": "make the opening move. show three steps clearly. then change the view.",
+      "decodedAudioHash": "f7776cc8ec1b8f1dfaf77b3c80bed76d5e3ceb5b478dfa0929e8a1412a92e94d"
+    },
+    {
+      "kind": "source transfer, moving clip card, marked screenshot, cropped detail",
+      "platform": "darwin-arm64",
+      "sha256": "9b5407eba2c81f98128c4eebb90853b887cdcf7e379d78967cdf981b00323bd3",
+      "size": "1080x1920",
+      "fps": 30,
+      "duration": 9.47,
+      "transferredWords": 28,
+      "exactTiming": true,
+      "firstFrameLumaRange": 205,
+      "sampledFrames": 38,
+      "graphicTextLabelsReportedExcludingClock": 0,
+      "lufs": -14,
+      "truePeak": -1.9,
+      "soundEffects": 4,
+      "qa": "PASS",
+      "manualDecodedSamples": {
+        "markAtSeconds": 8.3,
+        "detailAtSeconds": 9.05
+      }
+    }
+  ],
+  "bundles": {
+    "runtimeFilesCheckedPerPlatform": 181,
+    "packagedSpeech": {
+      "win32-x64": "pass",
+      "darwin-x64": "pass",
+      "darwin-arm64": "not run"
+    }
+  },
+  "limits": [
+    "The upstream hearing check was unavailable. Both runs checked caption timing. The local narration was independently transcribed using the Kit speech model. Decoded narration audio matched after the final title update.",
+    "Artwork, paths and images require visual inspection. These two fixtures did not expose authored graphic labels to the automatic text size check. Synthetic regressions cover rejection of undersized text.",
+    "No new full Windows or Intel motion render was certified.",
+    "Analytics matching was tested with synthetic data only. No audience uplift is inferred."
+  ]
+}

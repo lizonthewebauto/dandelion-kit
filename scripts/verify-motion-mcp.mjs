@@ -8,14 +8,14 @@ export async function verifyMotionMcp() {
     const guide = await kit.call('video_editor', { action: 'guide' });
     assert.ok(!guide.isError, textOf(guide));
     assert.match(textOf(guide), /visual_plan/);
-    const page = await kit.call('video_editor', { action: 'open_review', project: 'dandelion-motion-qa-13341' });
+    const page = await kit.call('video_editor', { action: 'open_review', project: 'dandelion-motion-qa-140' });
     assert.ok(!page.isError, textOf(page));
     const urls = page.structuredContent;
     assert.equal((await fetch(urls.review_url)).status, 200);
     assert.equal((await fetch(urls.storyboard_url)).status, 200);
     let asset;
     for (let i = 0; i < 10; i++) {
-      asset = await kit.call('video_editor', { action: 'attach', project: 'dandelion-motion-qa-13341', path: fileURLToPath(new URL('../test/fixtures/speech-11s.mp4', import.meta.url)) });
+      asset = await kit.call('video_editor', { action: 'attach', project: 'dandelion-motion-qa-140', path: fileURLToPath(new URL('../test/fixtures/speech-11s.mp4', import.meta.url)) });
       assert.ok(!asset.isError, textOf(asset));
       if (asset.structuredContent?.state !== 'running') break;
     }
@@ -23,7 +23,7 @@ export async function verifyMotionMcp() {
     assert.equal((await fetch(new URL(asset.structuredContent.asset_url, urls.review_url))).status, 200);
     let preview;
     for (let i = 0; i < 60; i++) {
-      preview = await kit.call('video_editor', { action: 'sketch', project: 'dandelion-motion-qa-13341' });
+      preview = await kit.call('video_editor', { action: 'sketch', project: 'dandelion-motion-qa-140' });
       assert.ok(!preview.isError, textOf(preview));
       if (preview.structuredContent?.state !== 'running') break;
       await new Promise(r => setTimeout(r, 500));

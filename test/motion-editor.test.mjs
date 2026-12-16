@@ -19,8 +19,10 @@ test('only Intel Macs select the separate compatibility runtime', () => {
 
 const plan = () => ({
   title: 'Engineering test', theme: 'modern', plan: 'plan.json', footage: { file: 'footage.mp4', duration: 12 },
-  visual_plan: { beats: ['text', 'chart', 'talk', 'diagram', 'text', 'object'].map((kind, i) => ({ said: `Source line ${i}`, idea: `Explain line ${i}`, visual: `Picture for line ${i}`, at: i * 2, kind })) },
-  overlays: [{ piece: 'text/headline-slam', start: 0, end: 2 }, { piece: 'd3/bar-chart', start: 2, end: 4 }, { piece: 'overlays/staircase', start: 6, end: 8 }],
+  visual_plan: { beats: ['text', 'chart', 'talk', 'diagram', 'text', 'object'].map((kind, i) => ({ said: 'Source line ' + i, idea: 'Explain line ' + i, visual: 'Picture for line ' + i, at: i * 2, kind,
+    piece: ['text/headline-slam', 'd3/bar-chart', null, 'overlays/staircase', 'text/keyword-slam', 'three/panel-ring'][i] })) },
+  layouts: [{ at: 4, to: 'card' }],
+  overlays: [{ piece: 'text/headline-slam', start: 0, end: 2 }, { piece: 'd3/bar-chart', start: 2, end: 4 }, { piece: 'overlays/staircase', start: 6, end: 8 }, { piece: 'text/keyword-slam', start: 8, end: 10 }, { piece: 'three/panel-ring', props: { word: 'NEXT' }, start: 10, end: 12 }],
 });
 
 test('a caption and zoom edit fails the default creative gate', () => {
