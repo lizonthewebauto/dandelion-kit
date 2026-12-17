@@ -10,6 +10,8 @@
 export const TOOL_NAMES = Object.freeze([
   'video_editor',
   'setup_video_editor',
+  'video_desk',
+  'setup_video_desk',
   'analyze_samples',
   'save_style',
   'list_styles',

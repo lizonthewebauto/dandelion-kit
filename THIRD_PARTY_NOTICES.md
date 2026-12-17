@@ -46,4 +46,6 @@ ffmpeg is detected on your computer, or the kit shows the install command for yo
 
 The optional motion editor installs ContentSkills (Blotato) under its own MIT license at commit `e3e234cd48cd545a96ed61061bcf9731d7d590b7`. Its LICENSE and THIRD_PARTY_NOTICES stay with the installed source. Its fonts, models, art and dependencies retain their own licenses. Dandelion does not redistribute the private ATHENA Reels Editing Engine.
 
+The video desk is a separate download published with Dandelion Studio releases. It is a changed copy of ContentSkills (Blotato, MIT) at commit `003a60a6f9135980ea519210d33c5bf113b76329`, with Dandelion's name, look and preview clips. Its LICENSE, NOTICE and THIRD_PARTY_NOTICES are inside the download.
+
 Intel Mac speech uses a separate npm alias of `@huggingface/transformers` 3.8.1 (Apache-2.0), which includes ONNX Runtime Node 1.21.0 (MIT), the CPU release with Intel Mac binaries. Other platforms retain the current runtime. Optional Intel Mac local narration constrains Python ONNX Runtime to 1.23.2. These compatibility choices do not change customer voice or saved style preferences.

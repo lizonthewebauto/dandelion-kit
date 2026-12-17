@@ -18,7 +18,7 @@ test('closed lists have the sizes the plan names', () => {
   assert.equal(types.TREATMENTS.length, 6);
   assert.deepEqual([...types.POST_KINDS], ['text', 'image', 'carousel', 'video', 'thread']);
   assert.deepEqual([...types.CHECK_STATUSES], ['pass', 'warn', 'stop']);
-  assert.equal(types.TOOL_NAMES.length, 31);
+  assert.equal(types.TOOL_NAMES.length, 33);
   assert.equal(types.WIDGET_IDS.length, 8);
   assert.equal(types.SFX_NAMES.length, 10);
   assert.ok(types.APP_ONLY_TOOLS.every((t) => types.TOOL_NAMES.includes(t)));
@@ -82,7 +82,8 @@ function modules(dir, out = []) {
 }
 
 test('every scaffold module loads', async () => {
-  const skip = new Set([join(ROOT, 'bin', 'kit.mjs'), join(ROOT, 'scripts', 'check-copy.mjs')]);
+  // verify-motion-proof makes a real video as soon as it loads, from files only the engineering drive has.
+  const skip = new Set([join(ROOT, 'bin', 'kit.mjs'), join(ROOT, 'scripts', 'check-copy.mjs'), join(ROOT, 'scripts', 'verify-motion-proof.mjs')]);
   let count = 0;
   for (const dir of ['server', 'core', 'scripts']) {
     for (const file of modules(join(ROOT, dir))) {

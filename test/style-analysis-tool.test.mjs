@@ -47,7 +47,7 @@ test('one image over real stdio gives 29 tools, a JPEG block and a local sheet p
   await client.connect(transport);
   try {
     const tools = await client.listTools();
-    assert.equal(tools.tools.length, 31);
+    assert.equal(tools.tools.length, 33);
     const result = /** @type {any} */ (await client.callTool({ name: 'analyze_samples', arguments: { paths: [`"${sample}"`] } }, undefined, { timeout: 80000 }));
     assert.ok(!result.isError, textOf(result));
     const data = result.structuredContent;

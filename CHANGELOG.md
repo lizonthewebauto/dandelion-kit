@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 (2026-12-17)
+
+- Added the video desk: `video_desk` and `setup_video_desk` join the shared tool list, now 33 tools. It is a page on the person's own computer where they see every scene, leave notes, approve and watch the finished video while their AI does the work.
+- Setup installs one pinned download, checked against its exact fingerprint, and ends by drawing a real test page. An update keeps every project and the large video tools.
+- Only the person can approve a storyboard. The Kit holds the AI's key, never the person's, and an unapproved video is refused.
+- `add_file` copies a recording, picture or voiceover into a project. `save_video` writes the finished file without replacing an older one.
+- `video_editor`, its projects and its pinned runtime are unchanged.
+
 ## 1.4.0 (2026-12-16)
 
 - Save now draws a short opening, fills missing text cues, reframes a speaker and stages supplied picture details or moving clip cards. Shot accents and short reveals follow the spoken beats. New projects rotate treatments.

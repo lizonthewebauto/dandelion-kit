@@ -106,6 +106,9 @@ export async function demoOutcome(name, args, state) {
     case 'video_editor':
     case 'setup_video_editor':
       return ok({ demo: true, ready: false }, 'Demo only. The full video editor uses real local setup, storyboards and render checks. Nothing was installed or rendered.');
+    case 'video_desk':
+    case 'setup_video_desk':
+      return ok({ demo: true, ready: false }, 'Demo only. The video desk is a page on this computer that needs its own setup. Nothing was installed or opened.');
     case 'analyze_samples':
       return ok({ images: [], videos: [], skipped: [] }, 'This is a sample answer. Real samples stay on this computer.');
     case 'save_style':

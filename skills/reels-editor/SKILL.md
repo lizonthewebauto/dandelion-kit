@@ -5,9 +5,29 @@ description: Use when the person wants to edit a video, reel, or raw footage: "e
 
 # Edit a video into a Reel
 
-## Default: design a full visual edit
+## First: the page or the chat
 
-The normal video path uses `video_editor`, the full free motion editor. A Reel must have a designed opening, explanatory pictures, varied layouts, timed motion and sound. Captions with repeated zooms are not a finished creative edit. Use the basic renderer only when the person asks for a simple caption edit, or after explaining a missing motion runtime and they choose the simpler result. Never silently flatten a requested effect into face footage.
+There are two ways to make a full edit. Call `video_desk` with `action: status` first.
+
+- **Ready:** use the video desk for a new video, unless the person wants to stay in the chat. It is a page on their computer where they see every scene, leave notes and approve.
+- **Not set up:** offer it once. Say that it downloads about 250 MB, then about 2.5 GB of free video tools, and takes 10 to 20 minutes one time. On a yes, call `setup_video_desk` until it says ready. On a no, use `video_editor` below and do not ask again.
+- **An older project:** keep it in the editor it started in.
+
+Working at the desk:
+
+1. `video_desk` with `action: open`, and give the person the page address.
+2. Before the first video, `action: call` with `studio_get_skill` and `{"id":"make-video"}`, then `{"id":"video-rules"}`. Follow them. Read any tool in full with `action: tools` before its first use.
+3. Make the project with `studio_create_project`. Bring in the person's recording or pictures with `action: add_file`.
+4. Save the storyboard, fix every problem it reports, and look at the stills yourself.
+5. Send the link to the project and stop. Only the person can approve, on the page. Read their notes with `studio_list_notes`, make each change and answer each note.
+6. After they approve, start the `make` job and follow it until it ends. A failed job is a failed video. Fix the cause.
+7. `action: save_video`, show them the file, then call `offer_post` with its path.
+
+The rest of this file is for `video_editor` and for simple caption edits.
+
+## In the chat: design a full visual edit
+
+This path uses `video_editor`, the full free motion editor. A Reel must have a designed opening, explanatory pictures, varied layouts, timed motion and sound. Captions with repeated zooms are not a finished creative edit. Use the basic renderer only when the person asks for a simple caption edit, or after explaining a missing motion runtime and they choose the simpler result. Never silently flatten a requested effect into face footage.
 
 1. Call `doctor` and `video_editor` with `action: status`. If the motion runtime is missing, explain the one-time download of about 1 GB, then call `setup_video_editor`. It uses free local voice, effects and rendering. It needs Node 22+, git, uv, ffmpeg and 4 GB free. Do not change system settings or promise readiness before the setup reports it. A running result is a background job; repeat the same call to join it.
 2. For recorded footage, follow steps 2 through 6 below to read the complete transcript, make its breath-safe cut, choose a look and write a specific hook. Then call `video_editor` with `action: prepare`, a new `project` name, `kit_project_id` and a chosen `theme`. It transfers the cut, original voice and exact word timings. It does not burn in captions or graphics. For a faceless video, write the checked script yourself and build a shot storyboard with the free female local voice.

@@ -25,7 +25,7 @@ At session startup call doctor and show its running version and any update notic
 
 Read the matching file before you start the work.
 
-- `skills/reels-editor/SKILL.md`: edit a talking-head video into a Reel (doctor, open_video, rough_cut, pick_look, plan_shots, render_reel, make_variants, export, offer_post).
+- `skills/reels-editor/SKILL.md`: edit a talking-head video into a Reel (video_desk for a page with every scene, video_editor in the chat, or for simple captions: doctor, open_video, rough_cut, pick_look, plan_shots, render_reel, make_variants, export, offer_post).
 - `skills/carousel-maker/SKILL.md`: carousels and single images as JPEG (make_carousel, make_image, update_slides, offer_post).
 - `skills/post-anything/SKILL.md`: the posting rule above, in full.
 

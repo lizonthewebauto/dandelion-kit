@@ -1,0 +1,434 @@
+// The video desk: a web page on this computer where a person and their AI plan, review and make videos together.
+// It is a separate prebuilt download. This file installs it, starts it, and passes tool calls to it.
+// Everything it serves listens on this computer only. Projects live in <desk>/data, away from the program, so an
+// update never touches them.
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { closeSync, createReadStream, createWriteStream, existsSync, openSync, readFileSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { mkdir, rm } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { basename, delimiter, dirname, extname, join, resolve } from 'node:path';
+import { Readable, Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
+import { detectFfmpeg, findExecutable } from '../media/ffmpeg.mjs';
+import { ensureDir, isFile, kitHome, renameWithRetry, writeJson } from '../util/fs.mjs';
+
+/** @typedef {{version:string,url:string,sha256:string,bytes:number}} DeskRelease */
+/** @typedef {{version:string,name:string,toolPrefix:string,ports:{web:number,api:number,mcp:number,preview:number}}} DeskAbout */
+
+const GB = 1024 ** 3;
+const WIN = process.platform === 'win32';
+/** The download keeps everything in one folder, named after the second word of its public name. */
+const INNER = 'Dandelion Studio'.split(' ')[1].toLowerCase();
+/** It calls its own AI tools this_something. */
+export const TOOL_PREFIX = `${INNER}_`;
+export const deskRoot = () => resolve(process.env.DANDELION_DESK_ROOT || join(kitHome(), 'video-desk'));
+const appDir = () => join(deskRoot(), 'app');
+const dataDir = () => join(deskRoot(), 'data');
+const logFile = () => join(deskRoot(), 'desk.log');
+const pidFile = () => join(deskRoot(), 'running.json');
+
+/** The one download this Kit version installs. Its exact bytes are pinned, so nothing else can run. @returns {DeskRelease} */
+export function deskRelease() {
+  return JSON.parse(readFileSync(process.env.DANDELION_DESK_RELEASE || new URL('./release.json', import.meta.url), 'utf8'));
+}
+
+/** What is installed, or null. @param {string} [folder] @returns {DeskAbout | null} */
+export function installedDesk(folder = appDir()) {
+  try {
+    return JSON.parse(readFileSync(join(folder, `${INNER}.json`), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** Folders where people's tools are kept. An app opened from the Dock or the Start menu does not always see them. */
+async function toolFolders() {
+  const home = homedir();
+  const ffmpeg = await detectFfmpeg().catch(() => null);
+  return [
+    ...(ffmpeg?.path ? [dirname(ffmpeg.path)] : []),
+    ...(WIN
+      ? [join(process.env.LOCALAPPDATA ?? join(home, 'AppData/Local'), 'Microsoft/WinGet/Links'), join(process.env.ProgramFiles ?? 'C:/Program Files', 'nodejs'), join(home, '.local/bin')]
+      : ['/opt/homebrew/bin', '/usr/local/bin', join(home, '.local/bin'), join(home, '.cargo/bin')]),
+  ];
+}
+
+/** This process's settings, with the tool folders added to the search path. */
+async function deskEnv() {
+  const env = { ...process.env };
+  const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH';
+  env[key] = [...(await toolFolders()), env[key] ?? ''].join(delimiter);
+  return env;
+}
+
+/** A real Node 22 or newer. Some apps run this Kit inside a Node of their own, which cannot start other programs. */
+async function deskNode() {
+  if (!process.versions.electron && Number(process.versions.node.split('.')[0]) >= 22) return process.execPath;
+  const name = WIN ? 'node.exe' : 'node';
+  for (const path of [findExecutable('node'), ...(await toolFolders()).map((folder) => join(folder, name))]) {
+    if (!path || !isFile(path)) continue;
+    const version = await new Promise((done) => {
+      let text = '';
+      const child = spawn(path, ['--version'], { windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      child.stdout.on('data', (chunk) => { text += chunk; });
+      child.on('error', () => done(0));
+      child.on('close', () => done(Number(/^v(\d+)/.exec(text)?.[1] ?? 0)));
+    });
+    if (version >= 22) return path;
+  }
+  throw new Error('The video desk needs Node 22 or newer. Install it from https://nodejs.org, then try again. The basic editor works without it.');
+}
+
+/** Run Node on one of the desk's own scripts and keep the end of what it says.
+ * @param {string[]} args @param {{cwd:string,timeout?:number,log?:string}} options @returns {Promise<{code:number|null,output:string}>} */
+async function runNode(args, { cwd, timeout = 60_000, log }) {
+  const [node, env] = await Promise.all([deskNode(), deskEnv()]);
+  return new Promise((done, bad) => {
+    const child = spawn(node, args, { cwd, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const file = log ? createWriteStream(log) : null;
+    let output = '';
+    const add = (/** @type {Buffer} */ chunk) => { output = (output + chunk.toString('utf8')).slice(-32_000); file?.write(chunk); };
+    child.stdout.on('data', add);
+    child.stderr.on('data', add);
+    const timer = setTimeout(() => child.kill(), timeout);
+    child.on('error', (error) => { clearTimeout(timer); file?.end(); bad(error); });
+    child.on('close', (code) => { clearTimeout(timer); file?.end(); done({ code, output }); });
+  });
+}
+
+/** @param {string} file */
+async function sha256(file) {
+  const hash = createHash('sha256');
+  await pipeline(createReadStream(file), hash);
+  return hash.digest('hex');
+}
+
+/** Download the pinned release and check every byte. @param {DeskRelease} release @param {(text:string)=>void} say */
+async function download(release, say) {
+  const target = join(deskRoot(), `desk-${release.version}.tgz`);
+  if (existsSync(target) && (await sha256(target)) === release.sha256) return target;
+  const part = `${target}.part`;
+  if (release.url.startsWith('file:')) await pipeline(createReadStream(fileURLToPath(release.url)), createWriteStream(part));
+  else {
+    const stop = new AbortController();
+    let quiet = setTimeout(() => stop.abort(), 60_000);
+    const answer = await fetch(release.url, { signal: stop.signal });
+    if (!answer.ok || !answer.body) throw new Error(`The video desk could not be downloaded (${answer.status}). Try again in a few minutes.`);
+    let got = 0;
+    let told = 0;
+    const meter = new Transform({
+      transform(chunk, _encoding, next) {
+        clearTimeout(quiet);
+        quiet = setTimeout(() => stop.abort(), 60_000);
+        got += chunk.length;
+        const tenth = Math.floor((got / release.bytes) * 10);
+        if (tenth > told) say(`Downloaded ${(told = tenth) * 10}%`);
+        next(got > release.bytes ? new Error('The download is larger than it should be.') : null, chunk);
+      },
+    });
+    try {
+      await pipeline(Readable.fromWeb(/** @type {any} */ (answer.body)), meter, createWriteStream(part));
+    } catch (error) {
+      if (stop.signal.aborted) throw new Error('The download stopped moving. Check the internet connection, then try again.');
+      throw error;
+    } finally {
+      clearTimeout(quiet);
+    }
+  }
+  if ((await sha256(part)) !== release.sha256) {
+    await rm(part, { force: true });
+    throw new Error('The download does not match this Kit version, so it was not installed. Try again.');
+  }
+  await renameWithRetry(part, target);
+  return target;
+}
+
+/** Unpack beside the current app, swap, then carry the big tools over. Projects are elsewhere and are not touched.
+ * @param {string} archive @param {DeskRelease} release */
+async function unpack(archive, release) {
+  const fresh = join(deskRoot(), 'new');
+  await rm(fresh, { recursive: true, force: true });
+  await mkdir(fresh, { recursive: true });
+  // Names without a folder: one kind of tar reads the colon in C: as another computer's name.
+  await new Promise((done, bad) => {
+    const child = spawn('tar', ['-xzf', `../${basename(archive)}`], { cwd: fresh, windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+    let text = '';
+    child.stderr.on('data', (chunk) => { text = (text + chunk).slice(-2000); });
+    child.on('error', bad);
+    child.on('close', (code) => (code === 0 ? done(undefined) : bad(new Error(`The video desk could not be unpacked. ${text.trim()}`))));
+  });
+  const next = join(fresh, INNER);
+  if (installedDesk(next)?.version !== release.version) throw new Error('The download is not the version this Kit expects.');
+  const app = appDir();
+  const tools = '.pipeline/.tools';
+  const old = join(deskRoot(), 'old');
+  await rm(old, { recursive: true, force: true });
+  if (existsSync(app)) await renameWithRetry(app, old);
+  await renameWithRetry(next, app);
+  if (existsSync(join(old, tools))) {
+    await mkdir(join(app, '.pipeline'), { recursive: true });
+    await renameWithRetry(join(old, tools), join(app, tools));
+  }
+  await rm(old, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+  await rm(fresh, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+}
+
+/** What is there, what is missing, and whether it runs. Changes nothing. @returns {Promise<Record<string, any>>} */
+export async function deskStatus() {
+  const release = deskRelease();
+  const about = installedDesk();
+  const base = { release: release.version, download_mb: Math.round(release.bytes / 1e6), available: Boolean(release.url) };
+  if (!about) return { ...base, installed: false, ready: false, running: false, next: 'Tell the person the sizes, then call setup_video_desk.' };
+  const { output } = await runNode(['setup.mjs', '--check'], { cwd: appDir() });
+  const check = JSON.parse(output.trim().split('\n').at(-1) ?? '{}');
+  const running = await isOurs(about);
+  return {
+    ...base,
+    installed: true,
+    version: about.version,
+    ready: check.ready === true,
+    update_waiting: about.version !== release.version,
+    missing: check.missing ?? [],
+    parts: check.parts ?? {},
+    running,
+    page: pageUrl(about),
+    agent_address: `http://localhost:${about.ports.mcp}/mcp`,
+    projects_folder: dataDir(),
+    ...(check.smart_app_control ? { windows_note: 'Windows Smart App Control is on. It may block the tools that make videos. Leave it on. If setup stops for that reason, the basic Dandelion video editor still works here.' } : {}),
+    next: check.ready ? 'Call video_desk with action open.' : 'Call setup_video_desk to finish the setup.',
+  };
+}
+
+/** True while a program with this number is running. @param {number} pid */
+function alive(pid) {
+  try { process.kill(pid, 0); return true; } catch (error) { return /** @type {any} */ (error).code === 'EPERM'; }
+}
+
+/** Download, unpack and set up. Safe to run again: finished parts are kept. @param {(text:string)=>void} [say] */
+export async function setupDesk(say = () => {}) {
+  const release = deskRelease();
+  if (!release.url) throw new Error('The video desk is not part of this Kit version yet. The basic editor and video_editor still work.');
+  await deskNode();
+  ensureDir(deskRoot());
+  // Two AI apps can each run this Kit. Only one of them sets the desk up.
+  const lock = join(deskRoot(), 'setup.lock');
+  const owner = Number(isFile(lock) ? readFileSync(lock, 'utf8') : 0);
+  if (owner && owner !== process.pid && alive(owner)) throw new Error('Another app on this computer is setting up the video desk now. Wait for it to finish, then check with video_desk status.');
+  writeFileSync(lock, String(process.pid));
+  try {
+    return await install(release, say);
+  } finally {
+    await rm(lock, { force: true });
+  }
+}
+
+/** @param {DeskRelease} release @param {(text:string)=>void} say */
+async function install(release, say) {
+  const about = installedDesk();
+  if (about?.version !== release.version) {
+    const disk = statfsSync(deskRoot());
+    const free = Number(disk.bavail) * Number(disk.bsize);
+    const need = about ? 1.5 : 5;
+    if (free < need * GB) throw new Error(`The video desk needs ${need} GB free, and ${(free / GB).toFixed(1)} GB is free. Nothing was changed.`);
+    if (about) await stopDesk();
+    say('Downloading the video desk');
+    const archive = await download(release, say);
+    say('Unpacking');
+    await unpack(archive, release);
+    await rm(archive, { force: true });
+  }
+  say('Installing the video tools');
+  const { code, output } = await runNode(['setup.mjs'], { cwd: appDir(), timeout: 60 * 60_000, log: join(deskRoot(), 'setup.log') });
+  if (code !== 0) throw new Error(/Setup stopped: ([\s\S]+)$/.exec(output)?.[1].trim() ?? `The setup stopped. Its notes are in ${join(deskRoot(), 'setup.log')}.`);
+  return deskStatus();
+}
+
+/** @param {DeskAbout} about @param {string} [project] */
+const pageUrl = (about, project) => `http://localhost:${about.ports.web}/${project ? `projects/${encodeURIComponent(project)}` : ''}`;
+
+/** This install's own keys. The person's key stays in the page; tool calls never carry it. */
+function identity() {
+  try {
+    return JSON.parse(readFileSync(join(dataDir(), 'local.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** True when the desk answering on its address is this install, not some other program. @param {DeskAbout} about */
+async function isOurs(about) {
+  const own = identity();
+  if (!own?.agentToken) return false;
+  try {
+    const answer = await fetch(`http://localhost:${about.ports.api}/v1/me`, { headers: { authorization: `Bearer ${own.agentToken}` }, signal: AbortSignal.timeout(3000) });
+    return answer.ok && (await answer.json()).id === own.userId;
+  } catch {
+    return false;
+  }
+}
+
+/** The end of the desk's notes, for a person to read. */
+function lastNotes() {
+  try {
+    return readFileSync(logFile(), 'utf8').trim().split('\n').slice(-6).join('\n');
+  } catch {
+    return '';
+  }
+}
+
+/** @type {Promise<{about:DeskAbout,started:boolean}> | null} */
+let starting = null;
+/** Start the desk if it is not running. It keeps running after this chat ends. */
+export function startDesk() {
+  starting ??= start().finally(() => { starting = null; });
+  return starting;
+}
+async function start() {
+  const about = installedDesk();
+  if (!about || !existsSync(join(appDir(), '.pipeline/.tools'))) throw new Error('The video desk is not set up yet. Call setup_video_desk first.');
+  if (await isOurs(about)) return { about, started: false };
+  ensureDir(dataDir());
+  const [node, env] = await Promise.all([deskNode(), deskEnv()]);
+  const out = openSync(logFile(), 'w');
+  const child = spawn(node, ['packages/local/dist/index.mjs'], {
+    cwd: appDir(), detached: true, windowsHide: true, stdio: ['ignore', out, out],
+    env: { ...env, CONTENTSKILLS_DATA: dataDir() },
+  });
+  closeSync(out);
+  /** @type {{stopped:boolean}} */
+  const state = { stopped: false };
+  child.on('error', () => { state.stopped = true; });
+  child.on('exit', () => { state.stopped = true; });
+  child.unref();
+  for (let waited = 0; waited < 120_000; waited += 500) {
+    if (state.stopped) throw new Error(`The video desk did not start. Its last notes:\n${lastNotes()}`);
+    if (await isOurs(about) && await pageAnswers(about)) {
+      await writeJson(pidFile(), { pid: child.pid, version: about.version });
+      return { about, started: true };
+    }
+    await new Promise((done) => setTimeout(done, 500));
+  }
+  throw new Error(`The video desk is taking too long to start. Its last notes:\n${lastNotes()}`);
+}
+/** @param {DeskAbout} about */
+async function pageAnswers(about) {
+  try {
+    return (await fetch(pageUrl(about), { signal: AbortSignal.timeout(5000) })).ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Stop the desk this install started. A video being made stops too. */
+export async function stopDesk() {
+  const about = installedDesk();
+  if (!about || !(await isOurs(about))) return { stopped: false };
+  /** @type {{pid?:number}} */
+  let running = {};
+  try { running = JSON.parse(readFileSync(pidFile(), 'utf8')); } catch { /* started by hand */ }
+  if (!running.pid) throw new Error('The video desk was started outside this chat. Close the window it runs in.');
+  if (process.platform === 'win32') await new Promise((done) => spawn('taskkill', ['/PID', String(running.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('close', done).on('error', done));
+  else try { process.kill(running.pid, 'SIGTERM'); } catch { /* already gone */ }
+  for (let tries = 0; tries < 40 && (await isOurs(about)); tries++) await new Promise((done) => setTimeout(done, 250));
+  await rm(pidFile(), { force: true });
+  return { stopped: true };
+}
+
+/** Where a person opens the desk, starting it when needed. @param {string} [project] */
+export async function openDesk(project) {
+  const { about, started } = await startDesk();
+  return { page: pageUrl(about, project), started, projects_folder: dataDir() };
+}
+
+/** One call to the desk's own tools. It answers as the AI, never as the person: it cannot approve a video.
+ * @param {string} method @param {Record<string, unknown>} params */
+async function ask(method, params) {
+  const { about } = await startDesk();
+  const answer = await fetch(`http://localhost:${about.ports.mcp}/mcp`, {
+    method: 'POST', signal: AbortSignal.timeout(180_000),
+    headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  const text = await answer.text();
+  let message;
+  try { message = JSON.parse(/^data: (.*)$/m.exec(text)?.[1] ?? text); } catch { throw new Error(`The video desk gave an answer this Kit cannot read (${answer.status}).`); }
+  if (message.error) throw new Error(message.error.message);
+  return message.result;
+}
+
+/** The desk's tools. With a name, one tool in full. @param {string} [name] */
+export async function deskTools(name) {
+  const { tools } = await ask('tools/list', {});
+  if (!name) return tools.map((/** @type {any} */ tool) => ({ name: tool.name, about: String(tool.description ?? '').split('\n')[0].slice(0, 220) }));
+  const found = tools.find((/** @type {any} */ tool) => tool.name === name);
+  if (!found) throw new Error(`The video desk has no tool called ${name}. Use action tools to see the list.`);
+  return { name: found.name, about: found.description, input: found.inputSchema };
+}
+
+/** @param {string} name @param {Record<string, unknown>} args */
+export async function callDesk(name, args) {
+  const result = await ask('tools/call', { name, arguments: args });
+  const content = /** @type {{type:string,text?:string,data?:string,mimeType?:string}[]} */ (result.content ?? []);
+  return {
+    isError: result.isError === true,
+    text: content.filter((part) => part.type === 'text').map((part) => part.text).join('\n\n'),
+    images: content.filter((part) => part.type === 'image' && part.data).map((part) => ({ data: String(part.data), mimeType: String(part.mimeType) })),
+  };
+}
+
+/** One call to the desk's own address, as the AI. @param {string} path @param {Record<string, unknown>} [body] */
+async function deskApi(path, body) {
+  const { about } = await startDesk();
+  const answer = await fetch(`http://localhost:${about.ports.api}${path}`, {
+    method: body ? 'POST' : 'GET', signal: AbortSignal.timeout(120_000),
+    headers: { authorization: `Bearer ${identity().agentToken}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  const data = await answer.json().catch(() => null);
+  if (!answer.ok) throw new Error(data?.error?.message ?? data?.message ?? `The video desk could not do that (${answer.status}).`);
+  return data;
+}
+
+const KINDS = /** @type {Record<string, string>} */ ({
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif',
+  '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm',
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.ogg': 'audio/ogg', '.json': 'application/json',
+});
+
+/** Copy one of the person's files into a project. The file itself is not changed.
+ * @param {string} project @param {string} path @param {'raw'|'assets'|'voice'} folder */
+export async function addDeskFile(project, path, folder) {
+  const source = resolve(path);
+  if (!isFile(source)) throw new Error(`I could not find ${path} on this computer.`);
+  const type = KINDS[extname(source).toLowerCase()];
+  if (!type) throw new Error('Use a picture, a video or a sound file.');
+  const name = basename(source, extname(source)).normalize('NFKD').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'file';
+  const as = `${folder}/${name}${extname(source).toLowerCase()}`;
+  const at = `/v1/projects/${encodeURIComponent(project)}`;
+  const { file, upload } = await deskApi(`${at}/uploads`, { path: as, contentType: type });
+  const sent = await fetch(upload.url, /** @type {any} */ ({
+    method: 'PUT', duplex: 'half', body: Readable.toWeb(createReadStream(source)),
+    headers: { ...upload.headers, 'content-length': String(statSync(source).size) },
+  }));
+  if (!sent.ok) throw new Error(`The file could not be copied into the project (${sent.status}).`);
+  await deskApi(`${at}/files/${file.id}/complete`, {});
+  return { project, file: as, use_in_storyboard: `projects/${project}/${as}`, bytes: statSync(source).size };
+}
+
+/** Save the finished video as a normal file the person can find. @param {string} project @param {string} [folder] */
+export async function saveDeskVideo(project, folder) {
+  const { files } = await deskApi(`/v1/projects/${encodeURIComponent(project)}/files?prefix=out/`);
+  const cut = files.find((/** @type {any} */ file) => file.path === 'out/cut.mp4');
+  if (!cut?.url) throw new Error('This project has no finished video yet. It needs the person\'s approval on the page, then a make job that succeeds.');
+  const home = ensureDir(resolve(folder || join(kitHome(), 'finished-videos')));
+  let target = join(home, `${project}.mp4`);
+  for (let count = 2; existsSync(target); count++) target = join(home, `${project}-${count}.mp4`);
+  const answer = await fetch(cut.url);
+  if (!answer.ok || !answer.body) throw new Error(`The finished video could not be read (${answer.status}).`);
+  const part = `${target}.part`;
+  await pipeline(Readable.fromWeb(/** @type {any} */ (answer.body)), createWriteStream(part));
+  await renameWithRetry(part, target);
+  return { project, path: target, bytes: statSync(target).size, next: 'Show the person the file, then call offer_post with this path.' };
+}

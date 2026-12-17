@@ -38,7 +38,9 @@ You need Node.js 20.9.0 or newer. The first start installs the Kit's own package
 
 ## What you can do
 
-- **Make a full visual edit.** The motion editor adds themes, animated titles, explanatory charts and diagrams, 3D, split layouts, effects, transitions, sound and free local narration. Your AI plans from your words, previews actual scenes, and waits for your yes. Saving creates opening artwork, sets sound accents and turns supplied screenshots or clips into timed reveals. The editor checks selected visuals, decodes the opening frame and flags long holds. You can add real watch data locally to guide later edits. The first motion setup downloads about 1 GB and needs Node 22+, git, uv and ffmpeg. The smaller caption editor is still available when you choose it. See [how the full editor works](docs/motion-editor.md).
+- **Plan and approve on a page.** The video desk opens in your browser, on your own computer. See every scene, play it, leave a note on any part and press approve. Your AI makes the changes and the finished video. It is free, with no account. Set up once: about 250 MB to download, then about 2.5 GB of video tools. Needs Node 22+, ffmpeg and uv. See [how the video desk works](docs/video-desk.md).
+
+- **Make a full visual edit in the chat.** The motion editor adds themes, animated titles, explanatory charts and diagrams, 3D, split layouts, effects, transitions, sound and free local narration. Your AI plans from your words, previews actual scenes, and waits for your yes. Saving creates opening artwork, sets sound accents and turns supplied screenshots or clips into timed reveals. The editor checks selected visuals, decodes the opening frame and flags long holds. You can add real watch data locally to guide later edits. The first motion setup downloads about 1 GB and needs Node 22+, git, uv and ffmpeg. The smaller caption editor is still available when you choose it. See [how the full editor works](docs/motion-editor.md).
 
 - **Edit a video into a Reel.** A transcript, a breath-safe rough cut, caption styles, punch-ins, loudness, sound effects and quality checks on the finished file. Plan first, then build once. Make 2 to 4 variants of the same speech.
 - **Make carousels and images.** Twelve clean layouts and a tiny `brand.json` (colors, handle, fonts). JPEG output at 1080 by 1350, 1080 by 1080 or 1080 by 1920. Text that does not fit is refused with the field name and the limit, never cut quietly.
@@ -93,7 +95,7 @@ Dandelion Studio has eight local previews: Instagram, TikTok, YouTube, LinkedIn,
 
 ## What is inside
 
-- An MCP server named `dandelion-kit` with 31 tools and 8 visual cards.
+- An MCP server named `dandelion-kit` with 33 tools and 8 visual cards.
 - Three skills: `reels-editor`, `carousel-maker` and `post-anything`.
 - A session-start hook (Claude Code) and `AGENTS.md` (Codex) that carry one standing rule: whenever the agent makes social content, it calls `offer_post` and shows the card, and it never posts without your yes.
 
