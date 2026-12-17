@@ -3,12 +3,21 @@
 //   DANDELION_KIT_HOME=<a test folder> node scripts/verify-video-desk.mjs
 // DANDELION_DESK_RELEASE can name a release file that points at a build on this computer.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { TOOL_PREFIX } from '../core/desk/desk.mjs';
+
+/** How many programs are running out of a folder. @param {string} folder */
+function runningFrom(folder) {
+  const list = process.platform === 'win32'
+    ? execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID } | ForEach-Object { $_.CommandLine }"], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 26 })
+    : execFileSync('ps', ['-axww', '-o', 'command='], { encoding: 'utf8', maxBuffer: 1 << 26 });
+  return list.split('\n').filter((line) => line.includes(folder)).length;
+}
 
 async function main() {
   const home = process.env.DANDELION_KIT_HOME;
@@ -58,6 +67,17 @@ async function main() {
     const person = (/** @type {string} */ path, /** @type {any} */ body = undefined) => fetch(`http://localhost:${api}/v1/projects/${name}${path}`, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${userToken}`, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const { revision } = await (await person('')).json();
     assert.ok((await person('/approval', { revision })).ok);
+    // Closing the desk in the middle of a video must stop the work too, or the computer stays busy with nobody to tell.
+    const halfway = /"jobId":\s*"([^"]+)"/.exec((await call('start_job', { name, kind: 'make' })).text)?.[1];
+    for (let tries = 0; tries < 200 && !/"step":\s*"Combine/.test((await call('get_job', { jobId: halfway })).text); tries++) await new Promise((done) => setTimeout(done, 3000));
+    await new Promise((done) => setTimeout(done, 10_000));
+    const desk = join(home, 'video-desk', 'app');
+    const busy = runningFrom(desk);
+    assert.ok(busy > 1, `the video was not being made (${busy} programs running)`);
+    assert.equal((await must('video_desk', { action: 'stop' })).data.stopped, true);
+    await new Promise((done) => setTimeout(done, 3000));
+    assert.equal(runningFrom(desk), 0, 'programs were left running after the desk closed');
+    say(`closed halfway: ${busy} programs running before, none after`);
     await follow((await call('start_job', { name, kind: 'make' })).text, 'video');
     const saved = await must('video_desk', { action: 'save_video', project: name });
     say(`saved ${saved.data.path} (${(saved.data.bytes / 1e6).toFixed(1)} MB)`);

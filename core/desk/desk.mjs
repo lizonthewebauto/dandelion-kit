@@ -294,7 +294,8 @@ async function start() {
   const out = openSync(logFile(), 'w');
   const child = spawn(node, ['packages/local/dist/index.mjs'], {
     cwd: appDir(), detached: true, windowsHide: true, stdio: ['ignore', out, out],
-    env: { ...env, CONTENTSKILLS_DATA: dataDir() },
+    // An older computer can need an hour for half a minute of video. The desk's own limit is 45 minutes.
+    env: { JOB_TIMEOUT_MINUTES: '240', ...env, CONTENTSKILLS_DATA: dataDir() },
   });
   closeSync(out);
   /** @type {{stopped:boolean}} */
