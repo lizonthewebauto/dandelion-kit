@@ -2,7 +2,7 @@
 
 The video desk is a page on the person's own computer. They see every scene of a planned video, play it, leave notes, approve it and watch the finished result. Their AI does the work in the chat, through `video_desk`.
 
-It comes from the same open-source project as the motion editor (MIT, see THIRD_PARTY_NOTICES.md), with Dandelion's name and look and our own preview clips. Nothing from the private ATHENA editor is in it.
+It comes from the same open-source project as the motion editor (MIT, see THIRD_PARTY_NOTICES.md), with Dandelion's name and look and our own preview clips. Nothing from any private editor is in it.
 
 ## Which editor to use
 

@@ -44,7 +44,7 @@ Development only: typescript (Apache-2.0), prettier (MIT), @types/node (MIT).
 ffmpeg is detected on your computer, or the kit shows the install command for your system. It is never included in this repository or in a release, so its license (LGPL or GPL depending on the build you install) applies to your own copy only.
 # Optional motion editor and Intel Mac CPU runtime
 
-The optional motion editor installs ContentSkills (Blotato) under its own MIT license at commit `e3e234cd48cd545a96ed61061bcf9731d7d590b7`. Its LICENSE and THIRD_PARTY_NOTICES stay with the installed source. Its fonts, models, art and dependencies retain their own licenses. Dandelion does not redistribute the private ATHENA Reels Editing Engine.
+The optional motion editor installs ContentSkills (Blotato) under its own MIT license at commit `e3e234cd48cd545a96ed61061bcf9731d7d590b7`. Its LICENSE and THIRD_PARTY_NOTICES stay with the installed source. Its fonts, models, art and dependencies retain their own licenses. Nothing from any private editor is included.
 
 The video desk is a separate download published with Dandelion Studio releases. It is a changed copy of ContentSkills (Blotato, MIT) at commit `003a60a6f9135980ea519210d33c5bf113b76329`, with Dandelion's name, look and preview clips. Its LICENSE, NOTICE and THIRD_PARTY_NOTICES are inside the download.
 
