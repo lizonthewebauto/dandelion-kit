@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { TOOL_PREFIX } from '../core/desk/desk.mjs';
 
 async function main() {
   const home = process.env.DANDELION_KIT_HOME;
@@ -20,7 +21,7 @@ async function main() {
     return { failed: result.isError === true, text: result.content.filter((/** @type {any} */ c) => c.type === 'text').map((/** @type {any} */ c) => c.text).join('\n'), images: result.content.filter((/** @type {any} */ c) => c.type === 'image').length, data: result.structuredContent };
   };
   const must = async (/** @type {string} */ name, /** @type {any} */ args) => { const got = await use(name, args); if (got.failed) throw new Error(`${name} ${JSON.stringify(args)}: ${got.text.slice(0, 1500)}`); return got; };
-  const call = (/** @type {string} */ tool, /** @type {any} */ input = {}) => must('video_desk', { action: 'call', tool: `studio_${tool}`, arguments: input });
+  const call = (/** @type {string} */ tool, /** @type {any} */ input = {}) => must('video_desk', { action: 'call', tool: TOOL_PREFIX + tool, arguments: input });
   try {
     for (let last = ''; ; ) {
       const now = await must('setup_video_desk', {});
@@ -47,14 +48,14 @@ async function main() {
       }
     };
     await follow((await call('start_job', { name, kind: 'example', example: 'faceless-ai-voice' })).text, 'example');
-    const early = await use('video_desk', { action: 'call', tool: 'studio_start_job', arguments: { name, kind: 'make' } });
+    const early = await use('video_desk', { action: 'call', tool: `${TOOL_PREFIX}start_job`, arguments: { name, kind: 'make' } });
     assert.equal(early.failed, true, 'an unapproved video was accepted');
     say(`without approval: ${early.text.slice(0, 160)}`);
     await assert.rejects(must('video_desk', { action: 'save_video', project: name }), /no finished video yet/);
     // What the approve button on the page does. The Kit itself never reads this key.
     const { userToken } = JSON.parse(readFileSync(join(home, 'video-desk/data/local.json'), 'utf8'));
-    const api = JSON.parse(readFileSync(join(home, 'video-desk/app/studio.json'), 'utf8')).ports.api;
-    const person = (/** @type {string} */ path, /** @type {any} */ body) => fetch(`http://localhost:${api}/v1/projects/${name}${path}`, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${userToken}`, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const api = JSON.parse(readFileSync(join(home, `video-desk/app/${TOOL_PREFIX.slice(0, -1)}.json`), 'utf8')).ports.api;
+    const person = (/** @type {string} */ path, /** @type {any} */ body = undefined) => fetch(`http://localhost:${api}/v1/projects/${name}${path}`, { method: body ? 'POST' : 'GET', headers: { authorization: `Bearer ${userToken}`, 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) });
     const { revision } = await (await person('')).json();
     assert.ok((await person('/approval', { revision })).ok);
     await follow((await call('start_job', { name, kind: 'make' })).text, 'video');
