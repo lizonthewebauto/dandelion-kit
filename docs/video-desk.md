@@ -42,7 +42,10 @@ It has no account, no paid voice and no posting. The voice is free, runs on the 
 
 ## Known limits
 
-- **Windows with Smart App Control on:** Windows may block the tools that make videos. Leave Smart App Control on. The basic editor still works there. Making a video on Windows has not been checked from start to finish.
+- **Windows with Smart App Control on:** Windows may block the tools that make videos. Leave Smart App Control on. The basic editor still works there.
+- **Windows:** setup has been checked on a Windows computer. Making a video there has not been checked to the end.
 - **Macs:** keep the Kit's folder on the built-in drive. The browser that draws the videos does not work from a plug-in drive on new macOS versions. Setup checks for this.
-- **Intel Macs and Linux:** not checked yet.
-- The desk keeps running after the chat ends, so the page stays open. `video_desk` with action `stop` closes it.
+- **Intel Macs:** setup has been checked on an Intel Mac. Making a video there has not been checked to the end. Expect it to be slow on an older one.
+- **Linux:** not checked yet.
+- **Small computers:** with fewer than eight cores the desk draws with half of them, and video work runs at low priority, so the computer stays usable. A video takes longer there. One video may run for up to 4 hours before the desk stops it.
+- The desk keeps running after the chat ends, so the page stays open. `video_desk` with action `stop` closes it and stops any video being made.

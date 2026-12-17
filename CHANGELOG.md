@@ -6,6 +6,7 @@
 - Setup installs one pinned download, checked against its exact fingerprint, and ends by drawing a real test page. An update keeps every project and the large video tools.
 - Only the person can approve a storyboard. The Kit holds the AI's key, never the person's, and an unapproved video is refused.
 - `add_file` copies a recording, picture or voiceover into a project. `save_video` writes the finished file without replacing an older one.
+- Closing the desk stops a video that is being made. Video work runs at low priority and uses half the cores on a small computer.
 - `video_editor`, its projects and its pinned runtime are unchanged.
 
 ## 1.4.0 (2026-12-16)
