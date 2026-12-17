@@ -11,12 +11,12 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { TOOL_PREFIX } from '../core/desk/desk.mjs';
 
-/** How many programs are running out of a folder. @param {string} folder */
+/** How many programs are running out of a folder, with the browser named in CHROME_PATH when there is one. @param {string} folder */
 function runningFrom(folder) {
   const list = process.platform === 'win32'
     ? execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID } | ForEach-Object { $_.CommandLine }"], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 26 })
     : execFileSync('ps', ['-axww', '-o', 'command='], { encoding: 'utf8', maxBuffer: 1 << 26 });
-  return list.split('\n').filter((line) => line.includes(folder)).length;
+  return list.split('\n').filter((line) => line.includes(folder) || (process.env.CHROME_PATH && line.includes(process.env.CHROME_PATH))).length;
 }
 
 async function main() {
