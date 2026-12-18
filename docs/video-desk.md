@@ -42,7 +42,7 @@ It has no account, no paid voice and no posting. The voice is free, runs on the 
 
 ## Known limits
 
-- **Windows with Smart App Control on:** Windows may block the tools that make videos. Leave Smart App Control on. The basic editor still works there.
+- **Windows with Smart App Control on:** setup uses a Python build that Windows accepts. This was checked on a Windows 11 computer with Smart App Control on, from setup through a finished video. If Windows still blocks a tool, setup stops and says so. Leave Smart App Control on. The basic editor still works there.
 - **Windows:** a full video was made on a fast Windows 11 laptop with the same video tools. It took about 10 minutes for a 32 second video. Through the Kit on a small Windows computer with four cores, setup, the tools and closing the desk in the middle of a video are checked. Expect a video to take an hour or more on a computer that small.
 - **Macs:** keep the Kit's folder on the built-in drive. The browser that draws the videos does not work from a plug-in drive on new macOS versions. Setup checks for this.
 - **Intel Macs:** setup has been checked on an Intel Mac. Making a video there has not been checked to the end. Expect it to be slow on an older one.

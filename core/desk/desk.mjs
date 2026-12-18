@@ -292,7 +292,9 @@ async function start() {
   ensureDir(dataDir());
   const [node, env] = await Promise.all([deskNode(), deskEnv()]);
   const out = openSync(logFile(), 'w');
-  const child = spawn(node, ['packages/local/dist/index.mjs'], {
+  // Started by its full path: the desk's main program then names the desk's folder, so it can be told apart from
+  // every other program on the computer when the time comes to close it.
+  const child = spawn(node, [join(appDir(), 'packages/local/dist/index.mjs')], {
     cwd: appDir(), detached: true, windowsHide: true, stdio: ['ignore', out, out],
     // An older computer can need an hour for half a minute of video. The desk's own limit is 45 minutes.
     env: { JOB_TIMEOUT_MINUTES: '240', ...env, CONTENTSKILLS_DATA: dataDir() },
@@ -303,14 +305,19 @@ async function start() {
   child.on('error', () => { state.stopped = true; });
   child.on('exit', () => { state.stopped = true; });
   child.unref();
+  // Written now, not once it answers: a desk that is slow to answer can still be found and closed.
+  await writeJson(pidFile(), { pid: child.pid, version: about.version });
   for (let waited = 0; waited < 120_000; waited += 500) {
-    if (state.stopped) throw new Error(`The video desk did not start. Its last notes:\n${lastNotes()}`);
-    if (await isOurs(about) && await pageAnswers(about)) {
-      await writeJson(pidFile(), { pid: child.pid, version: about.version });
-      return { about, started: true };
+    if (state.stopped) {
+      await rm(pidFile(), { force: true });
+      throw new Error(`The video desk did not start. Its last notes:\n${lastNotes()}`);
     }
+    if (await isOurs(about) && await pageAnswers(about)) return { about, started: true };
     await new Promise((done) => setTimeout(done, 500));
   }
+  await endProgram(/** @type {number} */ (child.pid));
+  await stopLeftIn(deskRoot());
+  await rm(pidFile(), { force: true });
   throw new Error(`The video desk is taking too long to start. Its last notes:\n${lastNotes()}`);
 }
 /** @param {DeskAbout} about */
@@ -322,21 +329,75 @@ async function pageAnswers(about) {
   }
 }
 
-/** Stop the desk this install started. A video being made stops too. */
+/** Stop the desk this install started. A video being made stops too. It says stopped only once the desk has ended. */
 export async function stopDesk() {
   const about = installedDesk();
-  if (!about || !(await isOurs(about))) return { stopped: false };
+  if (!about) return { stopped: false };
   /** @type {{pid?:number}} */
   let running = {};
-  try { running = JSON.parse(readFileSync(pidFile(), 'utf8')); } catch { /* started by hand */ }
-  if (!running.pid) throw new Error('The video desk was started outside this chat. Close the window it runs in.');
-  if (process.platform === 'win32') await new Promise((done) => spawn('taskkill', ['/PID', String(running.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('close', done).on('error', done));
-  else try { process.kill(running.pid, 'SIGTERM'); } catch { /* already gone */ }
-  for (let tries = 0; tries < 40 && (await isOurs(about)); tries++) await new Promise((done) => setTimeout(done, 250));
-  // A video in the middle of being made keeps starting programs. Look again until a look finds none.
-  for (let looks = 0; looks < 4 && (await stopLeftIn(deskRoot())) > 0; looks++) await new Promise((done) => setTimeout(done, 500));
+  try { running = JSON.parse(readFileSync(pidFile(), 'utf8')); } catch { /* started by hand, or not started */ }
+  const answering = await isOurs(about);
+  if (!answering && !running.pid) return { stopped: false };
+  // Only a program that proves it is this desk is ended. The one answering at the desk's address proved it with this
+  // install's own key. The saved number alone proves nothing: after a crash or a restart another program can have
+  // it. So the saved number counts only when that program was started out of the desk's own folder.
+  const listener = answering ? await listenerOn(about.ports.api) : 0;
+  const saved = running.pid && (await startedFrom(running.pid, appDir())) ? running.pid : 0;
+  const targets = [...new Set([listener, saved])].filter((pid) => pid && pid !== process.pid);
+  if (!answering && !targets.length) {
+    await rm(pidFile(), { force: true });
+    return { stopped: false };
+  }
+  /** Closed means two things: those programs have ended, and nothing of ours answers at the desk's address. */
+  const closed = async (/** @type {number} */ tries) => {
+    for (let n = 0; n < tries; n++) {
+      if (!targets.some(alive) && !(await isOurs(about))) return true;
+      await new Promise((wait) => setTimeout(wait, 250));
+    }
+    return false;
+  };
+  for (const pid of targets) {
+    if (WIN) await new Promise((next) => spawn('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('close', next).on('error', next));
+    else try { process.kill(pid, 'SIGTERM'); } catch { /* already gone */ }
+  }
+  let done = await closed(40);
+  // Asking did not end it. On a small Windows computer the first way can fail and leave the main program running.
+  if (!done) {
+    for (const pid of targets) await endProgram(pid);
+    done = await closed(12);
+  }
+  // A video in the middle of being made keeps starting programs. Look again until a look finds none. On Windows this
+  // look also finds the desk's main program, by the folder it was started from.
+  for (let looks = 0; looks < 4 && (await stopLeftIn(deskRoot())) > 0; looks++) await new Promise((wait) => setTimeout(wait, 500));
+  if (!done) done = await closed(8);
+  if (!done) throw new Error('The video desk did not close. It is still running on this computer. Restart the computer to end it, then try again.');
   await rm(pidFile(), { force: true });
   return { stopped: true };
+}
+
+/** True when a program was started out of a folder: the line that started it names that folder.
+ * @param {number} pid @param {string} folder @returns {Promise<boolean>} */
+function startedFrom(pid, folder) {
+  const [command, args] = WIN
+    ? ['powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Get-CimInstance Win32_Process -Filter ProcessId=${Number(pid)}).CommandLine`]]
+    : ['ps', ['-ww', '-p', String(Number(pid)), '-o', 'command=']];
+  return new Promise((done) => execFile(command, args, { windowsHide: true, timeout: 30_000 }, (error, out) => done(String(out ?? '').toLowerCase().includes(folder.toLowerCase()))));
+}
+
+/** End one program now. @param {number} pid */
+async function endProgram(pid) {
+  // Off Windows the desk leads its own group of programs, so its helpers end with it.
+  if (!WIN) try { process.kill(-pid, 'SIGKILL'); } catch { /* not the leader of a group, or already gone */ }
+  try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ }
+  for (let tries = 0; tries < 20 && alive(pid); tries++) await new Promise((done) => setTimeout(done, 250));
+}
+
+/** The program listening on one of this computer's ports, or 0 when there is none. @param {number} port @returns {Promise<number>} */
+function listenerOn(port) {
+  const [command, args] = WIN
+    ? ['powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Get-NetTCPConnection -LocalPort ${Number(port)} -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1).OwningProcess`]]
+    : ['lsof', ['-nP', '-t', `-iTCP:${Number(port)}`, '-sTCP:LISTEN']];
+  return new Promise((done) => execFile(command, args, { windowsHide: true, timeout: 30_000 }, (error, out) => done(Number.parseInt(String(out ?? ''), 10) || 0)));
 }
 
 /** Windows only. Stopping a program and the ones it started misses any that began in that same moment. This finds what

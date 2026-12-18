@@ -2,7 +2,7 @@
 // real desk, with the same folder, the same addresses and the same rules about who may do what.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -175,6 +175,56 @@ test('stop closes it, and a setup that fails says why in plain words', async () 
   writeFileSync(join(home, 'video-desk/fail'), '');
   await assert.rejects(desk.setupDesk(), /^Error: a video tool did not install\.$/);
   assert.ok(statSync(join(home, 'video-desk/setup.log')).size > 0);
+});
+
+test('stop ends the desk and leaves another program alone, even when the saved program number is that other program', async () => {
+  await desk.openDesk();
+  assert.equal((await desk.deskStatus()).running, true);
+  // After a crash or a restart the saved number can belong to something else on the computer.
+  const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true });
+  try {
+    const file = join(home, 'video-desk/running.json');
+    writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), pid: other.pid }));
+    assert.equal((await run({ action: 'stop' })).data?.stopped, true);
+    assert.equal((await desk.deskStatus()).running, false);
+    await assert.rejects(fetch(`http://127.0.0.1:${ports.api}/v1/me`));
+    assert.equal(other.exitCode, null, 'the other program was ended');
+    assert.doesNotThrow(() => process.kill(/** @type {number} */ (other.pid), 0));
+  } finally {
+    other.kill();
+  }
+});
+
+test('on Windows, stop still ends the desk when the first way of ending it does nothing', { skip: process.platform !== 'win32' }, async () => {
+  await desk.openDesk();
+  // A stand-in for the Windows tool that ends a program and the ones it started: it runs, and ends nothing.
+  const fake = mkdtempSync(join(tmpdir(), 'kit fake '));
+  const system = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32');
+  writeFileSync(join(fake, 'taskkill.exe'), readFileSync(join(system, 'where.exe')));
+  const before = process.env.PATH;
+  process.env.PATH = `${fake};${before}`;
+  try {
+    assert.equal((await run({ action: 'stop' })).data?.stopped, true);
+  } finally {
+    process.env.PATH = before;
+    rmSync(fake, { recursive: true, force: true });
+  }
+  assert.equal((await desk.deskStatus()).running, false);
+  await assert.rejects(fetch(`http://127.0.0.1:${ports.api}/v1/me`));
+});
+
+test('stop leaves a saved program number alone when nothing of ours is running', async () => {
+  const other = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore', windowsHide: true });
+  try {
+    const file = join(home, 'video-desk/running.json');
+    writeFileSync(file, JSON.stringify({ pid: other.pid, version: '1.0.0' }));
+    assert.equal((await run({ action: 'stop' })).data?.stopped, false);
+    assert.equal(existsSync(file), false);
+    assert.equal(other.exitCode, null, 'the other program was ended');
+    assert.doesNotThrow(() => process.kill(/** @type {number} */ (other.pid), 0));
+  } finally {
+    other.kill();
+  }
 });
 
 test('on Windows, a program still at work in a folder is stopped, and one outside it is left alone', { skip: process.platform !== 'win32' }, async () => {

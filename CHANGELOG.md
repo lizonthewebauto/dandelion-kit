@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1 (2026-12-17)
+
+- Windows: the video desk now sets up when Smart App Control is on. Setup downloads one exact Python build, checks its fingerprint, and uses it for the video tools. Before, Windows blocked the small launcher file that setup made, and setup stopped.
+- Closing the video desk now checks that it really closed. On a small Windows computer the desk's main program could keep running after the Kit said it was closed. The Kit now ends it a second way, and says so plainly if it still cannot. It also ends only a program that proves it is the desk, so an old saved number can never close something else.
+- The video desk build is now 1.0.1. `setup_video_desk` updates it and keeps every project and the large video tools.
+
 ## 1.5.0 (2026-12-17)
 
 - Added the video desk: `video_desk` and `setup_video_desk` join the shared tool list, now 33 tools. It is a page on the person's own computer where they see every scene, leave notes, approve and watch the finished video while their AI does the work.

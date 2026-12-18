@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -17,6 +18,18 @@ function runningFrom(folder) {
     ? execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID } | ForEach-Object { $_.CommandLine }"], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 26 })
     : execFileSync('ps', ['-axww', '-o', 'command='], { encoding: 'utf8', maxBuffer: 1 << 26 });
   return list.split('\n').filter((line) => line.includes(folder) || (process.env.CHROME_PATH && line.includes(process.env.CHROME_PATH))).length;
+}
+
+/** How many of the desk's own addresses still have a program listening. The main program does not carry the folder's
+ * name, so counting programs by folder misses it. @param {string} desk */
+async function stillListening(desk) {
+  const { ports } = JSON.parse(readFileSync(join(desk, `${TOOL_PREFIX.slice(0, -1)}.json`), 'utf8'));
+  const open = (/** @type {number} */ port) => new Promise((done) => {
+    const socket = connect(port, '127.0.0.1');
+    socket.once('connect', () => { socket.destroy(); done(1); });
+    socket.once('error', () => done(0));
+  });
+  return (await Promise.all(Object.values(ports).map(open))).reduce((sum, one) => sum + one, 0);
 }
 
 async function main() {
@@ -77,6 +90,7 @@ async function main() {
     assert.equal((await must('video_desk', { action: 'stop' })).data.stopped, true);
     await new Promise((done) => setTimeout(done, 3000));
     assert.equal(runningFrom(desk), 0, 'programs were left running after the desk closed');
+    assert.equal(await stillListening(desk), 0, 'the desk still answers after it closed');
     say(`closed halfway: ${busy} programs running before, none after`);
     await follow((await call('start_job', { name, kind: 'make' })).text, 'video');
     const saved = await must('video_desk', { action: 'save_video', project: name });
@@ -85,7 +99,10 @@ async function main() {
     assert.ok(offer.text.length > 100);
     say('offered for posting');
     assert.equal((await must('video_desk', { action: 'stop' })).data.stopped, true);
-    say('closed. All good.');
+    await new Promise((done) => setTimeout(done, 3000));
+    assert.equal(runningFrom(desk), 0, 'programs were left running after the desk closed');
+    assert.equal(await stillListening(desk), 0, 'the desk still answers after it closed');
+    say('closed. Nothing is left running. All good.');
   } finally {
     await client.close();
   }
