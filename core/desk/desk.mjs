@@ -2,7 +2,7 @@
 // It is a separate prebuilt download. This file installs it, starts it, and passes tool calls to it.
 // Everything it serves listens on this computer only. Projects live in <desk>/data, away from the program, so an
 // update never touches them.
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, createReadStream, createWriteStream, existsSync, openSync, readFileSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
@@ -333,8 +333,27 @@ export async function stopDesk() {
   if (process.platform === 'win32') await new Promise((done) => spawn('taskkill', ['/PID', String(running.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' }).on('close', done).on('error', done));
   else try { process.kill(running.pid, 'SIGTERM'); } catch { /* already gone */ }
   for (let tries = 0; tries < 40 && (await isOurs(about)); tries++) await new Promise((done) => setTimeout(done, 250));
+  // A video in the middle of being made keeps starting programs. Look again until a look finds none.
+  for (let looks = 0; looks < 4 && (await stopLeftIn(deskRoot())) > 0; looks++) await new Promise((done) => setTimeout(done, 500));
   await rm(pidFile(), { force: true });
   return { stopped: true };
+}
+
+/** Windows only. Stopping a program and the ones it started misses any that began in that same moment. This finds what
+ * still runs out of a folder (its own programs, and the video tools at work on its files), stops it, and says how many.
+ * @param {string} folder @returns {Promise<number>} */
+export function stopLeftIn(folder) {
+  if (!WIN) return Promise.resolve(0);
+  const tools = ['node.exe', 'ffmpeg.exe', 'ffprobe.exe', 'python.exe', 'pythonw.exe', 'uv.exe'].map((name) => `'${name}'`).join(',');
+  const script = [
+    `$folder = '${folder.replaceAll("'", "''")}'; $tools = @(${tools}); $me = ${process.pid}; $n = 0`,
+    'Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.ProcessId -ne $me } | ForEach-Object {',
+    "  $inside = $_.ExecutablePath -and $_.ExecutablePath.StartsWith($folder, 'OrdinalIgnoreCase')",
+    "  $working = ($tools -contains $_.Name) -and $_.CommandLine -and ($_.CommandLine.IndexOf($folder, [StringComparison]::OrdinalIgnoreCase) -ge 0)",
+    '  if ($inside -or $working) { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop; $n++ } catch { } }',
+    '}; $n',
+  ].join('\n');
+  return new Promise((done) => execFile('powershell', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 60_000 }, (error, out) => done(error ? 0 : Number.parseInt(out, 10) || 0)));
 }
 
 /** Where a person opens the desk, starting it when needed. @param {string} [project] */

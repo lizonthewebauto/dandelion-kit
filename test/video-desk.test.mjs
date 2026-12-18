@@ -176,3 +176,23 @@ test('stop closes it, and a setup that fails says why in plain words', async () 
   await assert.rejects(desk.setupDesk(), /^Error: a video tool did not install\.$/);
   assert.ok(statSync(join(home, 'video-desk/setup.log')).size > 0);
 });
+
+test('on Windows, a program still at work in a folder is stopped, and one outside it is left alone', { skip: process.platform !== 'win32' }, async () => {
+  const { spawn } = await import('node:child_process');
+  const folder = mkdtempSync(join(tmpdir(), 'desk-left-'));
+  const other = mkdtempSync(join(tmpdir(), 'desk-other-'));
+  const wait = "setInterval(() => {}, 1000)";
+  const inside = spawn(process.execPath, ['-e', wait, join(folder, 'video.mp4')], { stdio: 'ignore', windowsHide: true });
+  const outside = spawn(process.execPath, ['-e', wait, join(other, 'video.mp4')], { stdio: 'ignore', windowsHide: true });
+  try {
+    const gone = new Promise((done) => inside.once('exit', done));
+    assert.equal(await desk.stopLeftIn(folder), 1);
+    await gone;
+    assert.equal(outside.exitCode, null);
+    assert.equal(await desk.stopLeftIn(folder), 0);
+  } finally {
+    inside.kill(); outside.kill();
+    rmSync(folder, { recursive: true, force: true }); rmSync(other, { recursive: true, force: true });
+  }
+});
+
