@@ -19,6 +19,7 @@ const {
   transformersCanRun,
   transcribe,
   loadAudio16k,
+  protectSpeechEdges,
   TRANSFORMERS_MODELS,
 } = await import('../core/transcribe/whisper.mjs');
 const { TRANSCRIBE_ENGINES } = await import('../core/types.mjs');
@@ -246,4 +247,42 @@ test('speech fixture: real transcript has words with rising times', async (t) =>
   // The last word ends close to the end of the speech (11.1 s).
   const last = transcript.words[transcript.words.length - 1];
   assert.ok(last.end_ms > 9000 && last.end_ms <= 11700, `last word ends at ${last.end_ms}`);
+});
+
+test('speech at the start and end survives a late first and early last timestamp', async () => {
+  const { roughCut } = await import('../core/edit/roughcut.mjs');
+  const audio = new Float32Array(16000).fill(0.1);
+  const words = protectSpeechEdges([{ text: 'First', start_ms: 460, end_ms: 560 }], audio);
+  const transcript = makeTranscript(words, { engine: 'transformers' });
+  assert.deepEqual(words, [{ text: 'First', start_ms: 0, end_ms: 1000 }]);
+  assert.deepEqual(roughCut(transcript, { duration_ms: 1000 }).removed, []);
+  assert.deepEqual(validateTranscript(transcript), []);
+});
+
+test('real pauses remain trimmable and a single click does not advance the line', () => {
+  const audio = new Float32Array(3 * 16000);
+  audio.fill(.2, 8000, 14400);
+  audio.fill(.2, 32000, 40000);
+  audio[460 * 16] = 1;
+  const words = protectSpeechEdges([
+    { text: 'Cut', start_ms: 500, end_ms: 830 },
+    { text: 'here', start_ms: 2240, end_ms: 2500 },
+  ], audio);
+  assert.deepEqual(words.map(w => [w.start_ms, w.end_ms]), [[500, 900], [2000, 2500]]);
+});
+
+test('speech protection respects touching words and does not cross an unrelated sound', () => {
+  const audio = new Float32Array(16000).fill(.2, 0, 2400).fill(.15, 6400, 12800);
+  const words = protectSpeechEdges([
+    { text: 'one', start_ms: 490, end_ms: 600 },
+    { text: 'two', start_ms: 600, end_ms: 800 },
+  ], audio);
+  assert.deepEqual(words.map(w => [w.start_ms, w.end_ms]), [[400, 600], [600, 800]]);
+  assert.deepEqual(protectSpeechEdges([], audio), []);
+});
+
+test('a quiet initial consonant before a vowel stays with the opening caption', () => {
+  const audio = new Float32Array(16000).fill(.003).fill(.12, 70 * 16, 780 * 16);
+  const words = protectSpeechEdges([{ text: 'First', start_ms: 460, end_ms: 780 }], audio);
+  assert.deepEqual(words, [{ text: 'First', start_ms: 0, end_ms: 780 }]);
 });

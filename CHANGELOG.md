@@ -1,10 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.6.1 (2026-12-23)
+
+- Check the sound near the default speech model’s word times so a cut keeps the start and end of a word.
 
 - Place headlines, pictures and real source details above the speaker when there is room. Match dates, progress, linked ideas and answer reveals to the spoken words. Keep amounts accurate from the first frame.
 
 - Keep spoken captions visible over graphics, from the opening through the last line. Check timing and phone placement before saving a finished video in either editor.
+
+- Check the installed motion library in one Git batch. Keep checking the pinned version and each media file on every call.
 
 ## 1.6.0 (2026-12-23)
 

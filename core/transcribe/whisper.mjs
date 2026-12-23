@@ -311,6 +311,41 @@ async function getPipeline(modelId, onProgress, quiet) {
   return pending;
 }
 
+// A word timestamp can land inside a syllable. Check only the nearby audio
+// already decoded for Whisper before the editor treats that time as silence.
+// Extend into sustained sound, never across a pause or another word.
+/** @param {import('../types.mjs').Word[]} words @param {Float32Array} audio */
+export function protectSpeechEdges(words, audio) {
+  const duration = Math.round(audio.length / 16);
+  function extend(at, limit, direction) {
+    let edge = at, active = 0, quiet = 0;
+    for (let t = at; Math.abs(t - at) < 650 && (limit - t) * direction >= 10; t += direction * 10) {
+      const start = (direction < 0 ? t - 10 : t) * 16;
+      let energy = 0;
+      for (let i = start; i < start + 160; i++) energy += audio[i] ** 2;
+      if (energy < 160 * 0.006 ** 2) {
+        if (++quiet >= 10) break;
+        active = 0;
+      } else {
+        quiet = 0;
+        if (++active >= 3) edge = t + direction * 10;
+      }
+    }
+    return edge;
+  }
+  for (let i = 0; i < words.length; i++) {
+    const word = words[i];
+    const prev = words[i - 1];
+    word.start_ms = extend(word.start_ms, prev?.end_ms ?? 0, -1);
+    // Keep a soft opening consonant with the first frame when speech starts at once.
+    if (!prev && word.start_ms < 100) word.start_ms = 0;
+    if (prev) prev.end_ms = extend(prev.end_ms, word.start_ms, 1);
+  }
+  const last = words.at(-1);
+  if (last) last.end_ms = extend(last.end_ms, duration, 1);
+  return words;
+}
+
 /** transformers.js engine. */
 async function transcribeWithTransformers(audioPath, options) {
   const size = options.model === 'tiny' ? 'tiny' : 'base';
@@ -334,7 +369,8 @@ async function transcribeWithTransformers(audioPath, options) {
   const raw = parseTransformersChunks(result.chunks);
   const duration_ms = Math.round((audio.length / 16000) * 1000);
   options.onProgress?.('transcribe', 1, 'Transcript ready');
-  return makeTranscript(normalizeWords(raw, { duration_ms }), {
+  const words = protectSpeechEdges(normalizeWords(raw, { duration_ms }), audio);
+  return makeTranscript(words, {
     language: options.language ?? 'en',
     engine: 'transformers',
     quality: 'precise',
