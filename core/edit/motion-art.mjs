@@ -42,7 +42,7 @@ export async function titleLayer(dir, project, phrase, variant) {
   const file = join(await projectAssets(dir), name);
   if (!existsSync(file)) await atomicWriteFile(file, png);
   return { piece: 'overlays/picture-pop', dandelion_title: true, dandelion_auto: true,
-    props: { x: 81, y: 202, width: 860, height: 146, radius: 0, src: '/projects/' + project + '/assets/' + name, pop: .18, from: .94 } };
+    props: { x: 110, y: 230, width: 860, height: 146, radius: 0, src: '/projects/' + project + '/assets/' + name, pop: .18, from: .94 } };
 }
 
 export async function attachment(dir, project, url) {
@@ -55,9 +55,9 @@ export async function attachment(dir, project, url) {
 }
 
 // Still images use the actual attached crop. Video cards sample time-ordered frames without uploading footage.
-export async function proofLayers(dir, project, proof, time, run) {
+export async function proofLayers(dir, project, proof, time, run, height = 620) {
   const input = await attachment(dir, project, proof.asset_url);
-  const x = 92, y = 232, width = 836, height = 620;
+  const x = 122, y = 232, width = 836;
   const base = { dandelion_auto: true, dandelion_proof: proof.asset_url, ...time };
   if (/\.(png|jpe?g|webp)$/i.test(input)) {
     const { default: sharp } = await import('sharp');

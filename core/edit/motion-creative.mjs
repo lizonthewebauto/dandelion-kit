@@ -1,6 +1,7 @@
 // Keep this check on the rendered selection, never on the candidate pool.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { calendarWords } from './motion-beats.mjs';
 import { hasDialogue } from './motion-captions.mjs';
 import { compositionProblems, visualFamily } from './motion-composition.mjs';
 import { pathToFileURL } from 'node:url';
@@ -46,6 +47,10 @@ export function selectedLayers(board, timeline = undefined) {
 function cuesFor(layer) {
   const p = layer.props ?? {};
   const times = [p.typeAt, p.sendAt, p.postAt, p.pressAt, p.cutAt, p.sortAt, p.bAt, p.swapAt, p.note?.at];
+  // These shared pieces start their movement at start-offset on the piece clock.
+  const cue = layer.start - (layer.offset ?? 0);
+  if (layer.piece === 'overlays/stat-card' && typeof p.value === 'string') times.push(1.35);
+  if (layer.piece === 'overlays/venn-overlap' && p.mid) times.push(cue + 1.4);
   if (Array.isArray(p.times)) times.push(...p.times);
   for (const list of [p.lines, p.rows, p.items, p.clips]) if (Array.isArray(list)) times.push(...list.map(v => v?.at));
   return [layer.start, ...times.filter(Number.isFinite).map(t => t + layer.start - (layer.offset ?? 0))
@@ -67,8 +72,9 @@ export function creativeProblems(board, timeline = undefined) {
     const clean = text => String(text).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
     for (const [i, b] of beats.entries()) {
       const end = beats[i + 1]?.at ?? duration;
-      const said = clean(b.said);
-      const actual = timeline.words.filter(w => w.end >= b.at - .65 && w.start <= end + .65).map(w => clean(w.text)).join('');
+      const said = clean(calendarWords(b.said));
+      const nearby = timeline.words.filter(w => w.end >= b.at - .65 && w.start <= end + .65);
+      const actual = clean(calendarWords(nearby.map(w => w.text).join(' ')));
       if (said && !actual.includes(said)) problems.push('At ' + b.at + 's quote the actual spoken phrase in said or retime the picture to that phrase.');
     }
   }
@@ -102,9 +108,14 @@ export function creativeProblems(board, timeline = undefined) {
   if (!(distinct[0] <= 1)) problems.push('Give the first second a designed opening, timed to the actual hook.');
   if (beats.length >= 6 && new Set(beats.map(b => b.kind)).size < 3) problems.push('Use at least three visual kinds, such as text, picture and talk.');
   let pictureCount = 0;
-  for (const b of beats) {
+  for (const [i, b] of beats.entries()) {
     if (b.kind === 'talk') continue;
-    const match = graphics.find(g => g.piece === b.piece && cuesFor(g).some(t => Math.abs(t - b.at) <= .55) && g.end > b.at);
+    // A delayed answer is timed to the word, not the start of the question.
+    const reveal = g => g.piece === 'overlays/slot-word' && g.start >= b.at && g.start < (beats[i + 1]?.at ?? duration) &&
+      timeline?.words?.some(w => Math.abs(w.start - g.start - .18) < .05 &&
+        w.text.replace(/[.!?,;:]+$/, '').toLowerCase() === g.props?.word?.toLowerCase());
+    const match = graphics.find(g => g.piece === b.piece && g.end > b.at &&
+      (cuesFor(g).some(t => Math.abs(t - b.at) <= .55) || reveal(g)));
     if (!match) problems.push('At ' + b.at + 's the selected cut needs ' + (b.piece || 'a matching piece') + '. Place it or time an internal cue to those words.');
     else if (pictures.includes(b.kind)) {
       if (['mark', 'title'].includes(visualFamily(match))) problems.push('At ' + b.at + 's a label or mark alone cannot show the promised ' + b.kind + '. Point to the actual picture or mark this as text.');

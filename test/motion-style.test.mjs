@@ -25,8 +25,10 @@ test('a script-aware save makes real timed native layers and preserves them on r
   Object.assign(board.visual_plan.beats[3], { sound: { cue: null } });
   const saved = await saveMotionStoryboard(root, 'entry', board);
   assert.deepEqual(saved.direction.revision_needed, []);
-  const [, number, steps, text, comment] = saved.storyboard.overlays;
+  const [, number, arrow, steps, text, comment] = saved.storyboard.overlays;
   assert.equal(number.piece, 'overlays/stat-card');
+  assert.ok(number.offset > 1.35);
+  assert.equal(arrow.piece, 'overlays/mark-arrow');
   assert.deepEqual([number.props.value, number.props.suffix, number.props.label, number.sound], [42, '%', 'of replies', 'tick']);
   assert.equal(steps.piece, 'overlays/list');
   assert.equal(steps.props.numbered, false);

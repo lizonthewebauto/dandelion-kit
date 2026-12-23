@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Place headlines, pictures and real source details above the speaker when there is room. Match dates, progress, linked ideas and answer reveals to the spoken words. Keep amounts accurate from the first frame.
+
 - Keep spoken captions visible over graphics, from the opening through the last line. Check timing and phone placement before saving a finished video in either editor.
 
 ## 1.6.0 (2026-12-23)
