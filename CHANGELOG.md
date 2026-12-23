@@ -2,6 +2,8 @@
 
 ## 1.6.1 (2026-12-23)
 
+- Check phone text in recorded video previews before approval. Show the first fix in chat. Keep the full export checks.
+
 - Check the sound near the default speech model’s word times so a cut keeps the start and end of a word.
 
 - Place headlines, pictures and real source details above the speaker when there is room. Match dates, progress, linked ideas and answer reveals to the spoken words. Keep amounts accurate from the first frame.
