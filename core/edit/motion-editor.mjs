@@ -1,11 +1,12 @@
 // Dandelion's optional MIT motion editor. Never imports the private ATHENA editor.
-import { spawn } from 'node:child_process';
+import childProcess, { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { delimiter, dirname, join, relative, resolve, isAbsolute, sep } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { detectFfmpeg } from '../media/ffmpeg.mjs';
+import { hashFile } from '../util/hash.mjs';
 import { kitHome, writeJson } from '../util/fs.mjs';
 import { requireCreativePlan, resolveTimeline } from './motion-creative.mjs';
 import { directStoryboard } from './motion-director.mjs';
@@ -53,17 +54,56 @@ export function motionScript(root, script, args, options = {}) {
   return motionProcess(process.execPath, [fileURLToPath(new URL('./motion-runner.mjs', import.meta.url)), join(root, 'pipeline', script), ...args], { cwd: root, ...options });
 }
 
+const changedSource = () => new Error('The motion editor source has changes. Keep them and install a clean copy before rendering.');
+
+// Unlike progress logs, Git records must be complete, untrimmed and separate from stderr.
+/** @param {string} root @param {string[]} args @returns {Promise<string>} */
+function sourceGit(root, args, input = '') {
+  return new Promise((resolve, reject) => {
+    const options = { cwd: root, windowsHide: true, timeout: 120000, maxBuffer: 4000000 };
+    const git = childProcess.execFile('git', ['--no-replace-objects', ...args], options, (err, output, warnings) => {
+      if (err || warnings) reject(changedSource());
+      else resolve(output);
+    });
+    git.stdin?.on('error', reject);
+    git.stdin?.end(input);
+  });
+}
+
+/** Only regular library files matching their complete pinned LFS pointers may differ. */
+export async function verifyMotionChanges(root, revision) {
+  if (!/^[a-f0-9]{40}$/.test(revision)) throw changedSource();
+  const raw = await sourceGit(root, ['diff', '--raw', '-z', '--no-abbrev', '--no-renames', '--no-ext-diff', '--ignore-submodules=none', revision, '--']);
+  if (!raw) return;
+  const fields = raw.split('\0');
+  if (fields.pop() !== '' || fields.length % 2) throw changedSource();
+  const assets = new Map();
+  for (let i = 0; i < fields.length; i += 2) {
+    const id = /^:100644 100644 ([a-f0-9]{40}) [a-f0-9]{40} M$/.exec(fields[i])?.[1];
+    const file = fields[i + 1];
+    if (!id || !/^library\/(?:[\w-][\w.-]*\/)*[\w-][\w.-]*$/.test(file) || assets.has(file)) throw changedSource();
+    assets.set(file, id);
+  }
+  // Use original blob IDs, never file names, as line-delimited batch inputs.
+  const batch = await sourceGit(root, ['cat-file', '--batch'], [...assets.values()].join('\n') + '\n');
+  let offset = 0;
+  for (const [file, id] of assets) {
+    const path = join(root, file);
+    const stat = await lstat(path);
+    if (!stat.isFile() || stat.size > 100 * 1024 ** 2) throw changedSource();
+    const pointer = 'version https://git-lfs.github.com/spec/v1\noid sha256:' + await hashFile(path) + '\nsize ' + stat.size + '\n';
+    const record = id + ' blob ' + pointer.length + '\n' + pointer + '\n';
+    if (!batch.startsWith(record, offset)) throw changedSource();
+    offset += record.length;
+  }
+  if (offset !== batch.length) throw changedSource();
+}
+
 /** Only Dandelion's pinned, unchanged source can execute. Models and project files have separate homes. */
 export async function requireMotionSource(root = motionRoot()) {
-  const head = await motionProcess('git', ['rev-parse', 'HEAD'], { cwd: root });
-  if (head !== MOTION_COMMIT) throw new Error('The motion editor source version does not match. Run its setup again.');
-  const edits = await motionProcess('git', ['diff', '--name-only', '-z', 'HEAD'], { cwd: root, maxOutput: 4000000 });
-  for (const file of edits.split('\0').filter(Boolean)) {
-    // A computer without git-lfs sees hydrated library assets as changed. Accept only the exact pinned hash.
-    const pointer = await motionProcess('git', ['show', `HEAD:${file}`], { cwd: root, maxOutput: 1000 });
-    const match = pointer.startsWith('version https://git-lfs.github.com/spec/v1') && pointer.match(/oid sha256:([a-f0-9]{64})/);
-    if (!match || !existsSync(join(root, file)) || createHash('sha256').update(readFileSync(join(root, file))).digest('hex') !== match[1]) throw new Error('The motion editor source has changes. Keep them and install a clean copy before rendering.');
-  }
+  const head = await sourceGit(root, ['rev-parse', 'HEAD']);
+  if (head !== MOTION_COMMIT + '\n') throw new Error('The motion editor source version does not match. Run its setup again.');
+  await verifyMotionChanges(root, MOTION_COMMIT);
   for (const file of ['pipeline/make.mjs', 'pipeline/check.mjs', 'dashboard/serve.mjs', 'LICENSE']) {
     if (!existsSync(join(root, file))) throw new Error('The motion editor source is incomplete. Run its setup again.');
   }
