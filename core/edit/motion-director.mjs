@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { readJson, writeJson } from '../util/fs.mjs';
 import { chosen, creativeProblems, selectedLayers } from './motion-creative.mjs';
 import { comparableResults } from './motion-feedback.mjs';
+import { nativeBeat } from './motion-beats.mjs';
 import { proofLayers, titleLayer } from './motion-art.mjs';
 
 const hand = list => (list ?? []).filter(item => !item.dandelion_auto);
@@ -98,11 +99,11 @@ export async function directStoryboard(root, dir, project, input, timeline, run)
     const first = chosen(board.shots?.[0] ?? {});
     if (first?.overlay) first.overlay = hand([first.overlay].flat());
     if (board.footage) {
-      for (const b of beats) if (b.kind === 'text' && board.overlays?.some(o => o.dandelion_title && o.start === b.at && o.piece === b.piece)) b.piece = undefined;
+      for (const b of beats) if (board.overlays?.some(o => (o.dandelion_title || o.dandelion_native) && o.dandelion_auto && o.start === b.at && o.piece === b.piece)) b.piece = undefined;
       board.overlays = hand(board.overlays);
     }
     const wantsTitle = board.hook_text !== false && !opening.proof && (board.hook_text ||
-      (first && !first.overlay?.length) || (board.footage && !board.overlays.some(l => l.start <= .55)));
+      (first && !first.overlay?.length) || (board.footage && opening.kind === 'text' && !board.overlays.some(l => l.start <= .55)));
     if (wantsTitle) {
       const phrase = board.hook_text || firstPhrase(opening.said);
       const layer = await titleLayer(dir, project, phrase, variant);
@@ -117,15 +118,22 @@ export async function directStoryboard(root, dir, project, input, timeline, run)
       } else log.push('Choose a supported short hook or design the first frame manually.');
     }
     if (board.footage) {
+      const faces = await readJson(join(dir, 'faces.json'));
       for (const [i, beat] of beats.entries()) {
         const end = beats[i + 1]?.at ?? duration;
-        if (beat.proof) {
+        const occupied = board.overlays.some(o => o.start < end && o.end > beat.at);
+        const native = !occupied && nativeBeat(beat, end, board.theme, faces?.track, timeline?.words);
+        if (native) {
+          board.overlays.push(native);
+          beat.piece = native.piece;
+          log.push('Show ' + native.piece + ' for "' + beat.said + '" at ' + beat.at + 's. Check the words, timing and face clearance.');
+        } else if (beat.proof) {
           if (!(beat.at >= 0 && end > beat.at && end <= duration)) throw new Error('Check proof timing against the cut.');
           const layers = await proofLayers(dir, project, beat.proof, { start: beat.at, end }, run);
           beat.piece = layers[0].piece;
           board.overlays.push(...layers);
           log.push('Show the attached ' + (beat.proof.focus ? 'detail' : 'media') + ' at ' + beat.at + 's.');
-        } else if (beat.kind === 'text' && !beat.piece && i && end - beat.at >= 1) {
+        } else if (!occupied && beat.kind === 'text' && !beat.piece && i && end - beat.at >= 1) {
           const layer = await titleLayer(dir, project, beat.label || firstPhrase(beat.said), (variant + i) % 3);
           if (layer) {
             board.overlays.push({ ...layer, start: beat.at, end });
@@ -134,9 +142,15 @@ export async function directStoryboard(root, dir, project, input, timeline, run)
           }
         }
       }
+      for (const b of beats) {
+        if (!b.sound || !Object.hasOwn(b.sound, 'cue')) continue;
+        const hit = board.overlays.find(o => o.piece === b.piece && o.start === b.at);
+        if (hit && hit.sound === undefined) hit.sound = b.sound.cue;
+      }
       board.overlays.sort((a,b) => a.start - b.start);
       animateFootage(board, beats, duration, findings, log);
     } else if (board.shots) {
+      board.lead ??= 0;
       if (beats.some(b => b.proof)) throw new Error('Use proof with recorded footage. For a narrated shot, place the attached picture directly in its candidate overlay.');
       animateShots(board, timeline, beats, variant, findings, log);
     }

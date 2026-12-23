@@ -11,6 +11,7 @@ import { basename, delimiter, dirname, extname, join, resolve } from 'node:path'
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { selectRenderBrowser, sameDeskBrowser } from './render-browser.mjs';
 import { detectFfmpeg, findExecutable } from '../media/ffmpeg.mjs';
 import { ensureDir, isFile, kitHome, renameWithRetry, writeJson } from '../util/fs.mjs';
 
@@ -56,8 +57,9 @@ async function toolFolders() {
 }
 
 /** This process's settings, with the tool folders added to the search path. */
-async function deskEnv() {
+async function deskEnv(checkOnly = false) {
   const env = { ...process.env };
+  await selectRenderBrowser(env, checkOnly);
   const key = Object.keys(env).find((name) => name.toUpperCase() === 'PATH') ?? 'PATH';
   env[key] = [...(await toolFolders()), env[key] ?? ''].join(delimiter);
   return env;
@@ -82,9 +84,9 @@ async function deskNode() {
 }
 
 /** Run Node on one of the desk's own scripts and keep the end of what it says.
- * @param {string[]} args @param {{cwd:string,timeout?:number,log?:string}} options @returns {Promise<{code:number|null,output:string}>} */
+ * @param {string[]} args @param {{cwd:string,timeout?:number,log?:string}} options @returns {Promise<{code:number|null,output:string,browser?:string}>} */
 async function runNode(args, { cwd, timeout = 60_000, log }) {
-  const [node, env] = await Promise.all([deskNode(), deskEnv()]);
+  const [node, env] = await Promise.all([deskNode(), deskEnv(args.includes('--check'))]);
   return new Promise((done, bad) => {
     const child = spawn(node, args, { cwd, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     const file = log ? createWriteStream(log) : null;
@@ -94,7 +96,7 @@ async function runNode(args, { cwd, timeout = 60_000, log }) {
     child.stderr.on('data', add);
     const timer = setTimeout(() => child.kill(), timeout);
     child.on('error', (error) => { clearTimeout(timer); file?.end(); bad(error); });
-    child.on('close', (code) => { clearTimeout(timer); file?.end(); done({ code, output }); });
+    child.on('close', (code) => { clearTimeout(timer); file?.end(); done({ code, output, browser: env.CHROME_PATH }); });
   });
 }
 
@@ -181,8 +183,12 @@ export async function deskStatus() {
   const about = installedDesk();
   const base = { release: release.version, download_mb: Math.round(release.bytes / 1e6), available: Boolean(release.url) };
   if (!about) return { ...base, installed: false, ready: false, running: false, next: 'Tell the person the sizes, then call setup_video_desk.' };
-  const { output } = await runNode(['setup.mjs', '--check'], { cwd: appDir() });
+  const { output, browser } = await runNode(['setup.mjs', '--check'], { cwd: appDir() });
   const check = JSON.parse(output.trim().split('\n').at(-1) ?? '{}');
+  if (check.parts?.browser && !sameDeskBrowser(appDir(), browser)) {
+    check.ready = false;
+    check.parts.browser = false;
+  }
   const running = await isOurs(about);
   return {
     ...base,
@@ -498,11 +504,35 @@ export async function addDeskFile(project, path, folder) {
   return { project, file: as, use_in_storyboard: `projects/${project}/${as}`, bytes: statSync(source).size };
 }
 
+// The approval page itself can start a build. Read that job before starting or exporting anything.
+export async function deskRenderStatus(project) {
+  const at = '/v1/projects/' + encodeURIComponent(project);
+  const current = await deskApi(at);
+  const { jobs } = await deskApi(at + '/jobs');
+  const latest = jobs.find(job => ['make', 'patch'].includes(job.kind));
+  const status = !current.approval?.approved ? 'awaiting approval' :
+    !latest ? 'no build' : latest.revision !== current.revision ? 'older revision' : latest.status;
+  return { project, revision: current.revision, jobId: latest?.id, status, outputs: status === 'succeeded' ? latest.outputs : [] };
+}
+
+/** Read only this local app's own job receipts. */
+async function readReceipt(files, path) {
+  const file = files.find(item => item.path === path);
+  if (!file?.url) throw new Error('Missing video checks. Review the latest full build on the desk.');
+  const response = await fetch(file.url, { signal: AbortSignal.timeout(10000), redirect: 'error' });
+  if (!response.ok) throw new Error('Could not read the video checks. Try again on the desk.');
+  return response.json();
+}
+
 /** Save the finished video as a normal file the person can find. @param {string} project @param {string} [folder] */
 export async function saveDeskVideo(project, folder) {
-  const { files } = await deskApi(`/v1/projects/${encodeURIComponent(project)}/files?prefix=out/`);
+  const { outputs: files } = await deskRenderStatus(project);
   const cut = files.find((/** @type {any} */ file) => file.path === 'out/cut.mp4');
   if (!cut?.url) throw new Error('This project has no finished video yet. It needs the person\'s approval on the page, then a make job that succeeds.');
+  const [made, qa] = await Promise.all([readReceipt(files, 'out/make-status.json'), readReceipt(files, 'out/qa.json')]);
+  if (made.running !== false || made.scale !== 1 || made.code !== 0 || made.qa !== 'PASS' || qa.status !== 'PASS') {
+    throw new Error('This is a draft or the video checks did not pass. Review the current full video on the desk.');
+  }
   const home = ensureDir(resolve(folder || join(kitHome(), 'finished-videos')));
   let target = join(home, `${project}.mp4`);
   for (let count = 2; existsSync(target); count++) target = join(home, `${project}-${count}.mp4`);

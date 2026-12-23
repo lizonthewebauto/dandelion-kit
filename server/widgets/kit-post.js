@@ -90,7 +90,7 @@
       box.appendChild(h("div", { class: "row wrap" },
         DK.pill(KIND[bundle.kind] || "Post", "gold", bundle.kind === "video" ? "film" : bundle.kind === "text" || bundle.kind === "thread" ? "doc" : "photo"),
         files.length ? h("span", { class: "small muted", text: DK.plural(files.length, "file") }) : null,
-        bundle.rules_source === "snapshot" ? h("span", { class: "tiny muted", text: "Limits from the saved copy of Dandelion's rules" }) : null));
+        (bundle.rules_source === "snapshot" || bundle.rules_source === "cached") ? h("span", { class: "tiny muted", text: "Limits from the saved copy of Dandelion's rules" }) : null));
       if (ids.length) {
         var strip = h("div", { class: "thumbs mt" });
         ids.forEach(function (id, i) { strip.appendChild(DK.img(id, { alt: "Preview " + (i + 1) })); });

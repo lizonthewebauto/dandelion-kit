@@ -14,6 +14,12 @@ Library coverage matches the earlier public snapshot used for ATHENA's upgrade: 
 
 ## Creative defaults and enforcement
 
+On a fresh install, start a full edit in chat unless the person wants the review page. The existing desk stays available. Do not move older projects between editors.
+
+After the rough cut, read the original take with `get_project` and `words_from: 0`. Follow `next_word` until it is null. To remove a second take, pass `update_cut` an array in `drop_words`. Each entry needs the first and last source word indexes and the exact quote, for example `{"first":7,"last":9,"quote":"let me restart"}`. Indexes start at zero and include both ends. Check the joins. Restore any removal with its returned ID in `keep_ids`. The source file stays untouched.
+
+Use the timed story cues to compare two treatments for the main idea. For recorded footage with a clear beat and room above the face, saving the plan can build a number card, a reply bubble, a Modern word or step build, or a Fashion checklist. Ambiguous numbers, missing proof and styles outside that set need a deliberate choice. Check the actual layers. The repeated-layout check looks at speaker placement and title runs. A drawn mark alone cannot serve as an app demo.
+
 The editor skill routes full edits through the motion path. Captions and zooms remain an explicit simple-edit option. Its executable creative gate requires a semantic visual plan, a first-second opening, meaningful moments at most 3.2 seconds apart, at least three visual kinds for six beats, and at least one-third explanatory picture beats. It checks before approval and render. The upstream plan check verifies that planned pieces exist and appear in the storyboard, plus placement and readability. Render runs output QA and propagates any failure. The person can explicitly choose a calm edit.
 
 The agent still owns creative judgment: read the complete words, plan the visual meaning, choose relevant pieces, replace all sample data, inspect previews, listen to the output, and revise. These gates reject weak structure; they cannot prove taste, humor or engagement with an audience. There is no guaranteed performance claim.

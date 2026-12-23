@@ -32,6 +32,8 @@ Everything is in `video-desk` inside the Kit's folder (`~/.dandelion-kit`). `DAN
 | `data` | The person's projects, pictures and finished videos. Never touched by an update. |
 | `desk.log`, `setup.log` | Notes from the last start and the last setup. |
 
+The approval page can start a video. Check `render_status` with the project name and follow its job ID before making a new one. Only a full video from the current revision with passing checks is ready to save. A draft stays on the review page.
+
 `save_video` copies a finished video to `finished-videos` in the Kit's folder, or to a folder the person names. It never writes over an older file.
 
 ## Who can do what

@@ -46,13 +46,21 @@ const listen = (name, handle) => createServer(async (req, res) => {
 listen('web', (req, body, answer, res) => { res.end('<h1>desk</h1>'); });
 listen('api', (req, body, answer, res) => {
   if (req.url === '/put') { stored = body; return answer(200, {}); }
+  if (req.url === '/made-status') return answer(200, {running:false,scale:1,code:0,qa:'PASS'});
+  if (req.url === '/draft-status') return answer(200, {running:false,scale:.5,code:0,qa:'PASS'});
+  if (req.url === '/qa') return answer(200, {status:'PASS'});
   if (req.url === '/cut') { res.end(stored ?? 'finished video'); return; }
   if (req.headers.authorization !== 'Bearer ' + own.agentToken) return answer(401, { error: { message: 'no' } });
   if (req.url === '/v1/me') return answer(200, { id: own.userId });
   if (req.url.endsWith('/uploads')) { const { path } = JSON.parse(body); return answer(200, { file: { id: 'f1', path }, upload: { url: 'http://localhost:' + ports.api + '/put', method: 'PUT', headers: { 'content-type': 'video/mp4' } } }); }
   if (req.url.endsWith('/files/f1/complete')) return answer(200, {});
-  if (req.url.startsWith('/v1/projects/made/files')) return answer(200, { files: [{ path: 'out/cut.mp4', url: 'http://localhost:' + ports.api + '/cut' }] });
-  if (req.url.startsWith('/v1/projects/new/files')) return answer(200, { files: [] });
+  const key = req.url.split('/')[3];
+  if (req.url.endsWith('/jobs')) {
+    const file = (path, route) => ({path, url:'http://localhost:' + ports.api + route});
+    const outputs = [file('out/cut.mp4','/cut'),file('out/make-status.json',key === 'draft' ? '/draft-status' : '/made-status'),file('out/qa.json','/qa')];
+    return answer(200, {jobs:key==='new' ? [] : [{id:'j1',kind:'make',status:'succeeded',revision:1,outputs}]});
+  }
+  if (req.url === '/v1/projects/' + key) return answer(200, { revision:key==='stale'?2:1, approval:{approved:key!=='waiting'} });
   answer(404, { error: { message: 'There is no project with that name.' } });
 });
 listen('mcp', (req, body, answer, res) => {
@@ -145,6 +153,9 @@ test('a file goes into a project and the finished video comes out, never over an
   writeFileSync(take, 'a recording');
   const added = await run({ action: 'add_file', project: 'made', path: take, folder: 'raw' });
   assert.equal(added.data?.use_in_storyboard, 'projects/made/raw/My-take-1.mp4');
+  assert.equal((await run({ action: 'render_status', project: 'made' })).data?.jobId, 'j1');
+  for (const project of ['stale','waiting']) await assert.rejects(run({ action: 'save_video', project }), /no finished video yet/);
+  await assert.rejects(run({ action: 'save_video', project: 'draft' }), /draft/);
   const saved = await run({ action: 'save_video', project: 'made' });
   assert.equal(readFileSync(saved.data?.path, 'utf8'), 'a recording');
   const again = await run({ action: 'save_video', project: 'made' });

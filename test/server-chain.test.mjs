@@ -75,6 +75,23 @@ test('rough_cut waits for the words, then update_cut keeps a piece', { skip }, a
   assert.equal(back.structuredContent.after_ms, cut.after_ms);
 });
 
+test('an extra take can be removed by exact source words and restored without changing the original', { skip }, async () => {
+  const r = await kit.call('get_project', { project_id: pid, words_from: 0 });
+  const words = r.structuredContent.source_words;
+  assert.equal(words[0].index, 0);
+  const quote = words.slice(0, 3).map(w => w.text).join(' ');
+  const change = quote => kit.call('update_cut', { project_id: pid, drop_words: [{first:0, last:2, quote}] });
+  assert.equal((await change('stale transcript')).isError, true);
+  const saved = await change(quote);
+  assert.equal(saved.isError, undefined, textOf(saved));
+  const again = await change(quote);
+  assert.equal(again.structuredContent.removed.filter(x => x.kind === 'manual').length, 1);
+  const undo = await kit.call('update_cut', { project_id: pid, keep_ids: ['words-0-2'] });
+  assert.ok(undo.structuredContent.after_ms > saved.structuredContent.after_ms);
+  const restored = await kit.call('get_project', { project_id: pid, words_from: 0 });
+  assert.deepEqual(restored.structuredContent.source_words, words);
+});
+
 test('get_project follows the steps as they happen', { skip }, async () => {
   const r = await kit.call('get_project', { project_id: pid });
   const p = r.structuredContent.project;

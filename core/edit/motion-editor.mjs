@@ -2,9 +2,10 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join, relative, resolve, isAbsolute, sep } from 'node:path';
+import { delimiter, dirname, join, relative, resolve, isAbsolute, sep } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
+import { detectFfmpeg } from '../media/ffmpeg.mjs';
 import { kitHome, writeJson } from '../util/fs.mjs';
 import { requireCreativePlan, resolveTimeline } from './motion-creative.mjs';
 import { directStoryboard } from './motion-director.mjs';
@@ -25,7 +26,16 @@ export const motionProjects = () => resolve(process.env.DANDELION_MOTION_PROJECT
  * @param {{cwd?:string, timeout?:number, env?:NodeJS.ProcessEnv,maxOutput?:number}} [options]
  * @returns {Promise<string>}
  */
-export function motionProcess(command, args, { cwd, timeout = 120000, env = process.env, maxOutput = 64000 } = {}) {
+export async function motionProcess(command, args, { cwd, timeout = 120000, env = process.env, maxOutput = 64000 } = {}) {
+  // The motion scripts call ffmpeg by name. Use the same installation as doctor.
+  if (command === 'ffmpeg' || command === process.execPath) {
+    const ffmpeg = await detectFfmpeg();
+    if (ffmpeg.found && ffmpeg.path) {
+      if (command === 'ffmpeg') command = ffmpeg.path;
+      const key = Object.keys(env).find(name => name.toUpperCase() === 'PATH') ?? 'PATH';
+      env = { ...env, [key]: [dirname(ffmpeg.path), env[key]].filter(Boolean).join(delimiter) };
+    }
+  }
   return new Promise((ok, bad) => {
     const child = spawn(command, args, { cwd, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '';

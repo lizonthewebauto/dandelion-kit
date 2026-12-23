@@ -213,6 +213,10 @@ test('rules: rules.mjs reports live when they came from Dandelion, and DANDELION
     assert.equal(live.source, 'live');
     assert.equal(t.fake.state.rulesHits, 1);
     process.env.DANDELION_KIT_OFFLINE = '1';
+    const cached = await loadRules();
+    assert.equal(cached.source, 'cached');
+    assert.equal(cached.rules.fetched_at, live.rules.fetched_at);
+    assert.equal(t.fake.state.rulesHits, 1);
     writeFileSync(rulesCachePath(), '{}');
     const offline = await loadRules();
     assert.equal(offline.source, 'snapshot');

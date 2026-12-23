@@ -1,5 +1,5 @@
 // Dandelion's public platform rules for the post offer.
-// Live rules come from server/dandelion/platform-rules.mjs once that exists (a fetch with a one-day disk cache).
+// Live rules come from server/dandelion/platform-rules.mjs (a fetch with a one-day disk cache).
 // Until then, or when the network is down, the bundled snapshot in assets/platform-rules.snapshot.json is used.
 import { readFileSync } from 'node:fs';
 import * as log from '../core/util/log.mjs';
@@ -18,17 +18,13 @@ export function snapshotRules() {
 /**
  * The rules to use right now and where they came from.
  * @param {{live?: boolean}} [options]   live false skips the live fetch (tests, demo).
- * @returns {Promise<{rules: import('../core/types.mjs').PlatformRules, source: 'live'|'snapshot'}>}
+ * @returns {Promise<{rules: import('../core/types.mjs').PlatformRules, source: 'live'|'cached'|'snapshot'}>}
  */
 export async function loadRules(options = {}) {
   if (options.live !== false) {
     try {
-      /** @type {any} */
-      const mod = await import('./dandelion/platform-rules.mjs');
-      if (typeof mod.loadPlatformRules === 'function') {
-        const rules = await mod.loadPlatformRules();
-        if (rules && rules.platforms) return { rules, source: rules.fetched_at ? 'live' : 'snapshot' };
-      }
+      const { loadRulesWithSource } = await import('./dandelion/platform-rules.mjs');
+      return await loadRulesWithSource();
     } catch (error) {
       log.warn('Could not load live platform rules, using the saved copy:', error);
     }

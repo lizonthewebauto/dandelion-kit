@@ -60,6 +60,15 @@ function withAllApps(doc) {
  * @returns {Promise<import('../../core/types.mjs').PlatformRules>}
  */
 export async function loadPlatformRules(options = {}) {
+  return (await loadRulesWithSource(options)).rules;
+}
+
+/**
+ * Report the actual read, including an offline reuse of previously fetched rules.
+ * @param {LoadOptions} [options]
+ * @returns {Promise<{rules: import('../../core/types.mjs').PlatformRules, source: 'live'|'cached'|'snapshot'}>}
+ */
+export async function loadRulesWithSource(options = {}) {
   const now = options.now ?? Date.now();
   const maxAge = options.maxAgeMs ?? RULES_MAX_AGE_MS;
   const cachePath = rulesCachePath();
@@ -69,7 +78,7 @@ export async function loadPlatformRules(options = {}) {
   const cacheUsable = Boolean(cached?.rules) && isUsableRules(cached?.rules) && Number.isFinite(cachedAt);
 
   if (cacheUsable && !options.force && now - cachedAt < maxAge && now >= cachedAt) {
-    return withAllApps({ ...cached?.rules, fetched_at: cached?.fetched_at });
+    return { rules: withAllApps({ ...cached?.rules, fetched_at: cached?.fetched_at }), source: 'cached' };
   }
 
   // The test runner and DANDELION_KIT_OFFLINE keep the kit off the network. A test that sets DANDELION_URL means it.
@@ -82,13 +91,13 @@ export async function loadPlatformRules(options = {}) {
       const fetchedAt = new Date(now).toISOString();
       ensureDir(join(kitHome(), 'cache'));
       await writeJson(cachePath, { fetched_at: fetchedAt, source: rulesUrl(), rules: doc }).catch((error) => log.debug('Could not save the rules cache:', error));
-      return withAllApps({ ...doc, fetched_at: fetchedAt });
+      return { rules: withAllApps({ ...doc, fetched_at: fetchedAt }), source: 'live' };
     } catch (error) {
       log.warn('Could not fetch the live platform rules:', error);
     }
   }
-  if (cacheUsable) return withAllApps({ ...cached?.rules, fetched_at: cached?.fetched_at });
-  return snapshotRules();
+  if (cacheUsable) return { rules: withAllApps({ ...cached?.rules, fetched_at: cached?.fetched_at }), source: 'cached' };
+  return { rules: snapshotRules(), source: 'snapshot' };
 }
 
 /** @param {typeof fetch} fetchImpl @returns {Promise<import('../../core/types.mjs').PlatformRules>} */

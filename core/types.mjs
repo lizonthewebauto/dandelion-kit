@@ -321,7 +321,7 @@ export const ASSET_KINDS = Object.freeze([
  * A stretch the rough cut proposes to remove. The person can keep it from the card.
  * @typedef {object} RemovedSpan
  * @property {string} id
- * @property {'filler'|'stutter'|'silence'|'restart'|'phrase-filler'} kind
+ * @property {'filler'|'stutter'|'silence'|'restart'|'phrase-filler'|'manual'} kind
  * @property {number} src_start_ms
  * @property {number} src_end_ms
  * @property {string} text            The words removed (empty for silence).
@@ -590,7 +590,7 @@ export const ASSET_KINDS = Object.freeze([
  * @property {Record<string, {copy: ChannelCopy, copy_source?: 'authored'|'starter'|'missing', guidance?: string, format?: string, limits: ChannelLimits, warnings: string[]}>} channels  Keyed by CHANNEL_IDS.
  * @property {string} [offer_prompt] Default all-connected-channel review offer.
  * @property {string} [scope_note] Local preview coverage and companion handoff.
- * @property {'live'|'snapshot'} rules_source  Where the limits came from.
+ * @property {'live'|'cached'|'snapshot'} rules_source  Where the limits came from.
  * @property {SentBundle} [sent]           Set after send_to_dandelion.
  * @property {number} created_at           Unix ms.
  */

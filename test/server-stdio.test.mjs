@@ -57,6 +57,9 @@ test('serve over stdio: stdout is MCP frames only, tools and cards are listed, d
 test('the server instructions cover the phases, the post offer and the brand rules', () => {
   assert.match(INSTRUCTIONS, /doctor.*open_video.*rough_cut.*pick_look.*plan_shots.*render_reel/s);
   assert.match(INSTRUCTIONS, /Plan, then build once/);
+  assert.match(INSTRUCTIONS, /fresh setup use video_editor by default/);
+  assert.match(INSTRUCTIONS, /get_project with words_from 0/);
+  assert.match(INSTRUCTIONS, /compare two real treatments/);
   assert.match(INSTRUCTIONS, /call offer_post/);
   assert.match(INSTRUCTIONS, /Never post without their clear yes/);
   assert.match(INSTRUCTIONS, /female voice/);

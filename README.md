@@ -6,6 +6,12 @@ A free kit for Claude Code, Codex and Claude Desktop. Edit a talking-head video 
 
 It runs on your computer. It is open source (MIT). Posting is optional and goes through [Dandelion](https://dandelionapp.io), which always waits for your OK.
 
+## Your first video
+
+Give Dandelion Studio a local file and ask for a full edit. It reads the whole take, checks for repeated endings and plans the pictures around the words. A spoken total can count up, steps can appear one by one and a reply can show the exact keyword. Review the scenes and the cut before you approve a final. Ask for a quiet edit or just captions if you prefer.
+
+Full editing needs a supported computer and a separate download. On a fresh install the in-chat editor is the default. Ask for the video desk if you want to review scenes on a page. You only need one. A connected phone or web app can help with posting. You can edit without connecting social accounts.
+
 ## Install
 
 Paste this into your agent:

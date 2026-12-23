@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { requireProject } from '../../server/store/project.mjs';
 import { ffmpegLog } from '../render/run.mjs';
 import { buildSpeechGraph, snapPieces } from '../render/filtergraph.mjs';
+import { scriptCues } from './motion-beats.mjs';
 import { wordsOnTimeline } from './roughcut.mjs';
 import { motionLibrary, motionScript, motionProjectPath, saveMotionStoryboard } from './motion-editor.mjs';
 import { writeJson } from '../util/fs.mjs';
@@ -52,5 +53,5 @@ export async function prepareMotionVideo(root, name, kitProjectId, theme) {
   await writeJson(join(dir, 'edit/edl.json'), { source: work.path, pieces: p.cut.pieces, duration: { before: p.cut.before_ms / 1000, after: total_frames / 30 } });
   await writeJson(join(dir, 'dandelion-source.json'), { project_id: p.id, cut: p.cut, shot_plan: p.shot_plan ?? null });
   const result = await saveMotionStoryboard(root, name, storyboard);
-  return { ...result, transcript: timelineWords, shot_plan: p.shot_plan, ...(noFace ? { note: 'No face was detected. Use full-frame graphics or screen layouts with focus:0, and explicit screen zoom targets.' } : {}), next: 'Use the actual words and shot plan to choose and time graphics from the library. Save the storyboard, check, sketch, inspect the pictures and show them for approval. No final video is built yet.' };
+  return { ...result, story_cues: scriptCues(timelineWords.map(w => ({ text: w.text, start: w.start_ms / 1000 }))), transcript: timelineWords, shot_plan: p.shot_plan, ...(noFace ? { note: 'No face was detected. Use full-frame graphics or screen layouts with focus:0, and explicit screen zoom targets.' } : {}), next: 'Use the actual words and shot plan to choose and time graphics from the library. Save the storyboard, check, sketch, inspect the pictures and show them for approval. No final video is built yet.' };
 }

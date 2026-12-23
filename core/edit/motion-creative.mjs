@@ -1,6 +1,7 @@
 // Keep this check on the rendered selection, never on the candidate pool.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { compositionProblems, visualFamily } from './motion-composition.mjs';
 import { pathToFileURL } from 'node:url';
 
 const pictures = ['ui', 'diagram', 'chart', 'object', 'demo'];
@@ -73,13 +74,15 @@ export function creativeProblems(board, timeline = undefined) {
   if (!board.footage) for (const [i, shot] of (board.shots ?? []).entries()) {
     if (!chosen(shot)) problems.push('Choose a usable candidate for shot ' + (i + 1) + '.');
   }
-  if (board.creative_mode === 'calm') return problems;
+  const calm = board.creative_mode === 'calm';
   const graphics = layers.filter(l => l.piece && !/scrim|backdrop/.test(l.piece) && l.start >= 0 && l.start < duration && l.end > l.start);
   for (const g of graphics) {
     if (g.piece === 'three/panel-ring' && !g.props?.images?.some(Boolean) && !g.props?.word?.trim()) problems.push('Give the 3D ring real panels or a meaningful focal word.');
     if (g.piece === 'overlays/picture-pop' && !g.props?.src) problems.push('Attach the real picture for ' + g.start + 's. A placeholder cannot stand in for proof.');
     if (g.piece === 'overlays/clip-cards' && !g.props?.clips?.some(c => c.src)) problems.push('Choose a real video for the card at ' + g.start + 's.');
   }
+  if (calm) return problems;
+  problems.push(...compositionProblems(board, graphics));
   const changes = [];
   let last;
   for (const start of [...new Set(graphics.map(g => g.start))].sort((a,b) => a-b)) {
@@ -102,7 +105,10 @@ export function creativeProblems(board, timeline = undefined) {
     if (b.kind === 'talk') continue;
     const match = graphics.find(g => g.piece === b.piece && cuesFor(g).some(t => Math.abs(t - b.at) <= .55) && g.end > b.at);
     if (!match) problems.push('At ' + b.at + 's the selected cut needs ' + (b.piece || 'a matching piece') + '. Place it or time an internal cue to those words.');
-    else if (pictures.includes(b.kind) && !/^text\//.test(match.piece) && !match.dandelion_title) pictureCount++;
+    else if (pictures.includes(b.kind)) {
+      if (['mark', 'title'].includes(visualFamily(match))) problems.push('At ' + b.at + 's a label or mark alone cannot show the promised ' + b.kind + '. Point to the actual picture or mark this as text.');
+      else pictureCount++;
+    }
   }
   if (beats.length >= 4 && pictureCount < Math.ceil(beats.length / 3)) problems.push('At least a third of the beats need a picture that explains the idea. Use diagrams, objects, comparisons or real proof.');
   const authored = board.footage ? [...(board.layouts ?? []).map(k => k.at), ...(board.zooms ?? []).map(k => k.start)] : [];

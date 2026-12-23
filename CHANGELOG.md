@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0 (2026-12-23)
+
+- On Mac, draw with verified local Google Chrome in an isolated profile when available. A chosen browser still takes priority. Check that the Desk screenshot came from the same browser.
+
+- Read the original numbered words with get_project. Cut a false start or an alternate take with update_cut. The new manual removal can be put back like any other cut.
+- Start with one full editor. Use the existing desk when ready, or edit in chat on a fresh installation. Pick the review page when requested. Keep each project in its original editor.
+
+- Show when a local posting preview uses saved platform rules. The rules_source field now includes cached alongside live and snapshot.
+- Suggest visual cues from the recorded words. Use native motion for clear numbers, steps, key words and replies. Flag repeated title layouts and label-only proof before approval. Keep calm edits available.
+- Give the local Desk a composition review. Follow the render already started on approval. Save only the current full video with passing checks.
+- Use the same FFmpeg as the setup check in the motion tools, including labeled preview sheets.
+
 ## 1.5.1 (2026-12-17)
 
 - Windows: the video desk now sets up when Smart App Control is on. Setup downloads one exact Python build, checks its fingerprint, and uses it for the video tools. Before, Windows blocked the small launcher file that setup made, and setup stopped.

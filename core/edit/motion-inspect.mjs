@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
+import { detectFfmpeg } from '../media/ffmpeg.mjs';
 import { chosen } from './motion-creative.mjs';
 import { writeJson } from '../util/fs.mjs';
 
@@ -40,7 +41,8 @@ export function inspectFrames(frames, layout, calm = false, charts = new Set()) 
 
 export async function inspectMaster(dir, board, hash) {
   const output = join(dir, 'out');
-  const result = spawnSync('ffmpeg', ['-v','error','-i',join(output,'cut.mp4'),'-an','-vf','fps=4:start_time=0:round=up,scale=96:172,crop=96:128:0:0,format=gray','-f','rawvideo','pipe:1'],
+  const ffmpeg = await detectFfmpeg();
+  const result = spawnSync(ffmpeg.path ?? 'ffmpeg', ['-v','error','-i',join(output,'cut.mp4'),'-an','-vf','fps=4:start_time=0:round=up,scale=96:172,crop=96:128:0:0,format=gray','-f','rawvideo','pipe:1'],
     { windowsHide: true, timeout: 600000, maxBuffer: 128 * 1024 * 1024 });
   if (result.status !== 0) throw new Error('Could not inspect the full video. ' + (result.error?.message ?? String(result.stderr).slice(-350)));
   const layout = JSON.parse(await readFile(join(output, 'layout.json'), 'utf8'));

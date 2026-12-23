@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
+import { detectFfmpeg } from '../core/media/ffmpeg.mjs';
 import { creativeProblems } from '../core/edit/motion-creative.mjs';
 import { motionHash, motionLibrary, motionProcess, motionScript, motionProjectPath, saveMotionStoryboard, validateMotionStoryboard } from '../core/edit/motion-editor.mjs';
 import { motionJob } from '../server/tools/video_editor.mjs';
@@ -59,6 +60,16 @@ test('screen recordings do not acquire a made-up face target or person effect', 
   assert.throws(() => validateMotionStoryboard({ dandelion_no_face: true, zooms: [{ scale: 1.1 }] }), /explicit cx and cy/);
   assert.throws(() => validateMotionStoryboard({ dandelion_no_face: true, layouts: [{ to: 'pip' }] }), /focus:0/);
   assert.doesNotThrow(() => validateMotionStoryboard({ dandelion_no_face: true, layouts: [{ to: 'pip', focus: 0 }], zooms: [{ scale: 1.1, cx: 0.5, cy: 0.5 }] }));
+});
+
+test('motion scripts use the FFmpeg picked by doctor and preserve their other settings', async t => {
+  const ffmpeg = await detectFfmpeg();
+  if (!ffmpeg.found || !ffmpeg.path) return t.skip('FFmpeg unavailable');
+  const env = { PATH: 'other-bin', CONTENTSKILLS_JOBS: '1' };
+  const result = await motionProcess(process.execPath, ['-e', 'console.log(JSON.stringify([process.env.PATH,process.env.CONTENTSKILLS_JOBS]))'], { env });
+  assert.deepEqual(JSON.parse(result), [[dirname(ffmpeg.path), 'other-bin'].join(delimiter), '1']);
+  assert.equal(env.PATH, 'other-bin');
+  assert.match(await motionProcess('ffmpeg', ['-version'], { env }), /ffmpeg version/i);
 });
 
 test('the step runner finishes after async work despite an idle handle and preserves a failed QA exit code', async () => {

@@ -38,7 +38,7 @@ export async function setupMotionEditor() {
   if (Number(disk.bavail) * Number(disk.bsize) < 4 * 1024 ** 3) throw new Error('The motion tools need 4 GB free before setup.');
   // These are local prerequisites, never package-manager or account changes.
   for (const command of ['git', 'uv', 'ffmpeg']) {
-    try { await motionProcess(command, ['--version']); }
+    try { await motionProcess(command, [command === 'ffmpeg' ? '-version' : '--version']); }
     catch { throw new Error(`Install ${command} first, then run setup_video_editor again.`); }
   }
   if (!existsSync(join(root, '.git'))) {
