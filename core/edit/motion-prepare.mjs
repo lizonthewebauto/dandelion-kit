@@ -42,12 +42,12 @@ export async function prepareMotionVideo(root, name, kitProjectId, theme) {
     const duration = total_frames / 30;
     await writeJson(join(dir, 'faces.json'), { duration, width: 1080, height: 1920, fps: 30, detected: false, track: [[0, 0, 0, 0, 0, 999], [duration, 0, 0, 0, 0, 999]], bounds: { x: 0, y: 0, w: 0, h: 0 }, note: 'The detector found no face. Missing observations have zero area and stale age; they are not face boxes.' });
     await copyFile(words, join(dir, 'words.json'));
-    const captions = JSON.parse(await readFile(join(root, 'library/themes', theme, 'captions/catalog.json'), 'utf8')).items;
-    await writeJson(join(dir, 'storyboard.json'), { title: p.title, theme, captions: (captions.find(c => c.backed) ?? captions[0]).id, plan: 'plan.json', footage: { file: 'footage.mp4', duration }, zooms: [], effects: [], transitions: [], overlays: [], dandelion_no_face: true });
+    await writeJson(join(dir, 'storyboard.json'), { title: p.title, theme, plan: 'plan.json', footage: { file: 'footage.mp4', duration }, zooms: [], effects: [], transitions: [], overlays: [], dandelion_no_face: true });
   }
   const storyboard = JSON.parse(await readFile(join(dir, 'storyboard.json'), 'utf8'));
   // Never show the upstream starter's placeholder words or invented default data.
   storyboard.overlays = [];
+  delete storyboard.captions; // Use the same continuous default on light and dark footage.
   // Dandelion already made and retained its exact cut and editorial plan.
   storyboard.plan = 'plan.json';
   await writeJson(join(dir, 'edit/edl.json'), { source: work.path, pieces: p.cut.pieces, duration: { before: p.cut.before_ms / 1000, after: total_frames / 30 } });

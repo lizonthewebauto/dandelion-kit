@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { detectFfmpeg } from '../media/ffmpeg.mjs';
+import { captionProblems, hasDialogue } from './motion-captions.mjs';
 import { chosen } from './motion-creative.mjs';
 import { writeJson } from '../util/fs.mjs';
 
@@ -49,6 +50,7 @@ export async function inspectMaster(dir, board, hash) {
   const qa = JSON.parse(await readFile(join(output, 'qa.json'), 'utf8'));
   const charts = new Set((board.shots ?? []).filter(s => board.theme === 'modern' && chosen(s)?.visual?.piece?.startsWith('d3/')).map(s => s.id));
   const review = { hash, duration: qa.duration, ...inspectFrames(result.stdout, layout, board.creative_mode === 'calm', charts) };
+  review.revision_needed.push(...captionProblems(layout, hasDialogue(board)));
   if (qa.status !== 'PASS') review.revision_needed.push('Address the output audit before delivery.');
   await writeJson(join(output,'dandelion-review-' + hash + '.json'), review);
   if (review.revision_needed.length) throw new Error('Review the retained master. Save a revision and get fresh approval before delivery.\n' + review.revision_needed.join('\n'));

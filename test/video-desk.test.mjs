@@ -49,6 +49,10 @@ listen('api', (req, body, answer, res) => {
   if (req.url === '/made-status') return answer(200, {running:false,scale:1,code:0,qa:'PASS'});
   if (req.url === '/draft-status') return answer(200, {running:false,scale:.5,code:0,qa:'PASS'});
   if (req.url === '/qa') return answer(200, {status:'PASS'});
+  if (req.url.startsWith('/layout/')) return answer(200, {
+    W:1080, H:1920, fps:30, captions:true, words:[['Hello',0,.03]],
+    frames:[{t:0, cutaway:true, hidden:req.url.endsWith('/hidden'), caption:{text:'Hello',font:60,runs:[{}],rect:[100,1100,900,1200]}}]
+  });
   if (req.url === '/cut') { res.end(stored ?? 'finished video'); return; }
   if (req.headers.authorization !== 'Bearer ' + own.agentToken) return answer(401, { error: { message: 'no' } });
   if (req.url === '/v1/me') return answer(200, { id: own.userId });
@@ -57,7 +61,7 @@ listen('api', (req, body, answer, res) => {
   const key = req.url.split('/')[3];
   if (req.url.endsWith('/jobs')) {
     const file = (path, route) => ({path, url:'http://localhost:' + ports.api + route});
-    const outputs = [file('out/cut.mp4','/cut'),file('out/make-status.json',key === 'draft' ? '/draft-status' : '/made-status'),file('out/qa.json','/qa')];
+    const outputs = [file('out/cut.mp4','/cut'),file('out/make-status.json',key === 'draft' ? '/draft-status' : '/made-status'),file('out/qa.json','/qa'),file('out/layout.json','/layout/' + key)];
     return answer(200, {jobs:key==='new' ? [] : [{id:'j1',kind:'make',status:'succeeded',revision:1,outputs}]});
   }
   if (req.url === '/v1/projects/' + key) return answer(200, { revision:key==='stale'?2:1, approval:{approved:key!=='waiting'} });
@@ -67,6 +71,7 @@ listen('mcp', (req, body, answer, res) => {
   const { method, params } = JSON.parse(body);
   const result = method === 'tools/list'
     ? { tools: [{ name: '${INNER}_start_job', description: 'Start a job.\\nMore about it.', inputSchema: { type: 'object' } }] }
+    : params.arguments.storyboard ? {content:[{ type:'text', text:JSON.stringify(params.arguments) }]}
     : params.arguments.kind === 'make' ? { isError: true, content: [{ type: 'text', text: 'The person has not approved this storyboard.' }] }
     : { content: [{ type: 'text', text: 'started ' + params.arguments.kind }, { type: 'image', mimeType: 'image/png', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' }] };
   res.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -137,6 +142,18 @@ test('the desk tools can be listed, read in full and run', async () => {
   assert.equal(ran.images?.[0].mimeType, 'image/jpeg');
 });
 
+test('desk proposals repair hidden captions before review, preserving the revision and caller input', async () => {
+  for (const name of ['create_project','save_storyboard']) {
+    const args = {name:'demo',expectedRevision:2,storyboard:{theme:'modern',footage:{duration:2},captionTrack:[{start:1,end:2,hide:true}]}};
+    const result = await run({ action:'call', tool:INNER + '_' + name, arguments:args });
+    const saved = JSON.parse(String(result.text));
+    assert.equal(saved.expectedRevision, 2);
+    assert.equal(saved.storyboard.captions, 'ink-tab');
+    assert.equal(saved.storyboard.captionTrack[0].style, 'outline-pop');
+    assert.equal(args.storyboard.captionTrack[0].hide, true);
+  }
+});
+
 test('a video the person has not approved is refused, and the refusal is passed on as a failure', async () => {
   const refused = await run({ action: 'call', tool: `${INNER}_start_job`, arguments: { kind: 'make' } });
   assert.equal(refused.isError, true);
@@ -156,6 +173,7 @@ test('a file goes into a project and the finished video comes out, never over an
   assert.equal((await run({ action: 'render_status', project: 'made' })).data?.jobId, 'j1');
   for (const project of ['stale','waiting']) await assert.rejects(run({ action: 'save_video', project }), /no finished video yet/);
   await assert.rejects(run({ action: 'save_video', project: 'draft' }), /draft/);
+  await assert.rejects(run({ action: 'save_video', project: 'hidden' }), /Caption missing/);
   const saved = await run({ action: 'save_video', project: 'made' });
   assert.equal(readFileSync(saved.data?.path, 'utf8'), 'a recording');
   const again = await run({ action: 'save_video', project: 'made' });

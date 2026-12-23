@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Keep spoken captions visible over graphics, from the opening through the last line. Check timing and phone placement before saving a finished video in either editor.
+
 ## 1.6.0 (2026-12-23)
 
 - On Mac, draw with verified local Google Chrome in an isolated profile when available. A chosen browser still takes priority. Check that the Desk screenshot came from the same browser.

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { readJson, writeJson } from '../util/fs.mjs';
 import { chosen, creativeProblems, selectedLayers } from './motion-creative.mjs';
 import { comparableResults } from './motion-feedback.mjs';
+import { prepareCaptions } from './motion-captions.mjs';
 import { nativeBeat } from './motion-beats.mjs';
 import { proofLayers, titleLayer } from './motion-art.mjs';
 
@@ -81,6 +82,7 @@ function animateFootage(board, beats, duration, findings, log) {
 
 export async function directStoryboard(root, dir, project, input, timeline, run) {
   const board = structuredClone(input);
+  await prepareCaptions(root, board, timeline);
   const beats = board.visual_plan?.beats ?? [];
   if (!Array.isArray(beats)) throw new Error('Use an array for visual_plan.beats.');
   if (beats.length) board.plan = 'plan.json';

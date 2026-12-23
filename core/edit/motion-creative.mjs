@@ -1,6 +1,7 @@
 // Keep this check on the rendered selection, never on the candidate pool.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { hasDialogue } from './motion-captions.mjs';
 import { compositionProblems, visualFamily } from './motion-composition.mjs';
 import { pathToFileURL } from 'node:url';
 
@@ -123,5 +124,8 @@ export function creativeProblems(board, timeline = undefined) {
 
 export function requireCreativePlan(board, timeline = undefined) {
   const problems = creativeProblems(board, timeline);
+  if (hasDialogue(board, timeline) && (!board.captions || board.captionTrack?.some(s => s.hide))) {
+    problems.push('Save again and review the visible captions from the first word through the last, including cutaways.');
+  }
   if (problems.length) throw new Error('This edit needs a stronger visual plan:\n' + problems.join('\n'));
 }

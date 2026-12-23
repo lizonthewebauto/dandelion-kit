@@ -9,6 +9,7 @@ import { detectFfmpeg } from '../media/ffmpeg.mjs';
 import { kitHome, writeJson } from '../util/fs.mjs';
 import { requireCreativePlan, resolveTimeline } from './motion-creative.mjs';
 import { directStoryboard } from './motion-director.mjs';
+import { captionProblems, hasDialogue } from './motion-captions.mjs';
 import { inspectMaster } from './motion-inspect.mjs';
 import { recordFeedback } from './motion-feedback.mjs';
 import { attachment } from './motion-art.mjs';
@@ -240,6 +241,11 @@ export async function runMotionAction({ action, project, storyboard, approved, h
   const output = await motionScript(root, script, args, { timeout: action === 'render' ? 3600000 : 600000,
     env: { ...process.env, CONTENTSKILLS_SETTINGS: join(root, 'settings/dandelion.json'), CONTENTSKILLS_JOBS: '1', CONTENTSKILLS_COMPOSITORS: '1' } });
   let file, review;
+  if (action === 'frames') {
+    const layout = JSON.parse(await readFile(join(dir, 'out/layout-preview.json'), 'utf8'));
+    const issues = captionProblems(layout, hasDialogue(current));
+    if (issues.length) throw new Error('Review the retained frames before approval.\n' + issues.join('\n'));
+  }
   if (action === 'render') {
     review = await inspectMaster(dir, current, currentHash);
     file = join(dir, 'out', `dandelion-${currentHash.slice(0, 16)}-${quality}.mp4`);

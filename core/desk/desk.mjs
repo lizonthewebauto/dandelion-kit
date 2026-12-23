@@ -12,6 +12,7 @@ import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { selectRenderBrowser, sameDeskBrowser } from './render-browser.mjs';
+import { captionProblems, hasDialogue, prepareCaptions } from '../edit/motion-captions.mjs';
 import { detectFfmpeg, findExecutable } from '../media/ffmpeg.mjs';
 import { ensureDir, isFile, kitHome, renameWithRetry, writeJson } from '../util/fs.mjs';
 
@@ -456,6 +457,11 @@ export async function deskTools(name) {
 
 /** @param {string} name @param {Record<string, unknown>} args */
 export async function callDesk(name, args) {
+  if ([TOOL_PREFIX + 'create_project', TOOL_PREFIX + 'save_storyboard'].includes(name) &&
+      args.storyboard && typeof args.storyboard === 'object' && !Array.isArray(args.storyboard)) {
+    args = structuredClone(args);
+    await prepareCaptions(join(appDir(), '.pipeline'), args.storyboard);
+  }
   const result = await ask('tools/call', { name, arguments: args });
   const content = /** @type {{type:string,text?:string,data?:string,mimeType?:string}[]} */ (result.content ?? []);
   return {
@@ -512,7 +518,7 @@ export async function deskRenderStatus(project) {
   const latest = jobs.find(job => ['make', 'patch'].includes(job.kind));
   const status = !current.approval?.approved ? 'awaiting approval' :
     !latest ? 'no build' : latest.revision !== current.revision ? 'older revision' : latest.status;
-  return { project, revision: current.revision, jobId: latest?.id, status, outputs: status === 'succeeded' ? latest.outputs : [] };
+  return { project, dialogue: hasDialogue(current.storyboard ?? {}), revision: current.revision, jobId: latest?.id, status, outputs: status === 'succeeded' ? latest.outputs : [] };
 }
 
 /** Read only this local app's own job receipts. */
@@ -526,13 +532,15 @@ async function readReceipt(files, path) {
 
 /** Save the finished video as a normal file the person can find. @param {string} project @param {string} [folder] */
 export async function saveDeskVideo(project, folder) {
-  const { outputs: files } = await deskRenderStatus(project);
+  const { outputs: files, dialogue } = await deskRenderStatus(project);
   const cut = files.find((/** @type {any} */ file) => file.path === 'out/cut.mp4');
   if (!cut?.url) throw new Error('This project has no finished video yet. It needs the person\'s approval on the page, then a make job that succeeds.');
   const [made, qa] = await Promise.all([readReceipt(files, 'out/make-status.json'), readReceipt(files, 'out/qa.json')]);
   if (made.running !== false || made.scale !== 1 || made.code !== 0 || made.qa !== 'PASS' || qa.status !== 'PASS') {
     throw new Error('This is a draft or the video checks did not pass. Review the current full video on the desk.');
   }
+  const issues = captionProblems(await readReceipt(files, 'out/layout.json'), dialogue);
+  if (issues.length) throw new Error('Review the spoken captions on the desk before saving.\n' + issues.join('\n'));
   const home = ensureDir(resolve(folder || join(kitHome(), 'finished-videos')));
   let target = join(home, `${project}.mp4`);
   for (let count = 2; existsSync(target); count++) target = join(home, `${project}-${count}.mp4`);
