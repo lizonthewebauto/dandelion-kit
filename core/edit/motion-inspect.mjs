@@ -22,7 +22,14 @@ export function inspectFrames(frames, layout, calm = false, charts = new Set()) 
       if (i - last === 14) errors.push('The image holds from ' + (last / 4).toFixed(2) + 's for over three seconds. Reveal an additional detail, cut closer or shorten the hold.');
     }
   }
-  const seen = new Map();
+  const labels = inspectLabels(layout, charts);
+  return { first_frame_luma_range: contrast, samples: frames.length / size, measured_labels: labels.count,
+    revision_needed: [...errors, ...labels.issues].slice(0, 12) };
+}
+
+// Measure the largest visible size so a small entrance can grow to a readable label.
+function inspectLabels(layout, charts) {
+  const errors = [], seen = new Map();
   if (!layout?.frames?.length || !layout.W) throw new Error('Missing layout report. Check text placement and rebuild.');
   for (const f of layout.frames) for (const [label, text, px] of f.texts ?? []) {
     if (String(text).trim().length < 2 || !Number.isFinite(px)) continue;
@@ -37,7 +44,24 @@ export function inspectFrames(frames, layout, calm = false, charts = new Set()) 
     tiny.add(s.label);
     errors.push(s.at.toFixed(2) + 's ' + s.label + ' shows small type "' + s.text.slice(0, 42) + '". Enlarge it or use a cropped detail and remove the small duplicate.');
   }
-  return { first_frame_luma_range: contrast, samples: frames.length / size, measured_labels: seen.size, revision_needed: errors.slice(0, 12) };
+  return { count: seen.size, issues: errors };
+}
+
+function chartLabels(board) {
+  return new Set((board.shots ?? []).filter(s => board.theme === 'modern' && chosen(s)?.visual?.piece?.startsWith('d3/')).map(s => s.id));
+}
+
+// MCP hides multiline exceptions. Keep the full report on disk and show the first fix in chat.
+function requireClear(issues, message) {
+  if (!issues.length) return;
+  const first = issues[0].replace(/\s+/g, ' ').trim().slice(0, 260);
+  throw new Error(message + ' ' + first + (issues.length > 1 ? ' Plus ' + (issues.length - 1) + ' more.' : ''));
+}
+
+export function checkPreviewLayout(layout, board) {
+  const issues = captionProblems(layout, hasDialogue(board));
+  issues.push(...inspectLabels(layout, chartLabels(board)).issues);
+  requireClear(issues, 'Fix the preview before approval.');
 }
 
 export async function inspectMaster(dir, board, hash) {
@@ -48,11 +72,11 @@ export async function inspectMaster(dir, board, hash) {
   if (result.status !== 0) throw new Error('Could not inspect the full video. ' + (result.error?.message ?? String(result.stderr).slice(-350)));
   const layout = JSON.parse(await readFile(join(output, 'layout.json'), 'utf8'));
   const qa = JSON.parse(await readFile(join(output, 'qa.json'), 'utf8'));
-  const charts = new Set((board.shots ?? []).filter(s => board.theme === 'modern' && chosen(s)?.visual?.piece?.startsWith('d3/')).map(s => s.id));
+  const charts = chartLabels(board);
   const review = { hash, duration: qa.duration, ...inspectFrames(result.stdout, layout, board.creative_mode === 'calm', charts) };
   review.revision_needed.push(...captionProblems(layout, hasDialogue(board)));
   if (qa.status !== 'PASS') review.revision_needed.push('Address the output audit before delivery.');
   await writeJson(join(output,'dandelion-review-' + hash + '.json'), review);
-  if (review.revision_needed.length) throw new Error('Review the retained master. Save a revision and get fresh approval before delivery.\n' + review.revision_needed.join('\n'));
+  requireClear(review.revision_needed, 'Review the retained master. Save a revision and get fresh approval before delivery.');
   return review;
 }

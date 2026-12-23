@@ -6,9 +6,9 @@ import { basename, dirname } from 'node:path';
 import { selectRenderBrowser } from '../desk/render-browser.mjs';
 
 export async function runMotionScript(script, args) {
-  const allowed = ['make.mjs', 'check.mjs', 'sketch.mjs', 'approve.mjs', 'review.mjs', 'frames.mjs', 'voice.mjs', 'footage.mjs', 'setup.mjs'];
+  const allowed = ['make.mjs', 'qa.mjs', 'check.mjs', 'sketch.mjs', 'approve.mjs', 'review.mjs', 'frames.mjs', 'voice.mjs', 'footage.mjs', 'setup.mjs'];
   if (basename(dirname(script)) !== 'pipeline' || !allowed.includes(basename(script))) throw new Error('Unknown video step.');
-  if (['make.mjs', 'frames.mjs', 'sketch.mjs', 'review.mjs'].includes(basename(script))) await selectRenderBrowser(process.env);
+  if (['make.mjs', 'qa.mjs', 'frames.mjs', 'sketch.mjs', 'review.mjs'].includes(basename(script))) await selectRenderBrowser(process.env);
   process.argv = [process.execPath, script, ...args];
   try { await import(pathToFileURL(script).href); }
   catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; }

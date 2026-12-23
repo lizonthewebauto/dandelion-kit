@@ -15,7 +15,12 @@ export async function motionJob(key, start) {
     jobs.set(key, job);
   }
   await Promise.race([job.promise, new Promise(resolve => { const timer = setTimeout(resolve, 1000); timer.unref?.(); })]);
-  if (job.state === 'failed') { jobs.delete(key); throw new Error(job.error); }
+  if (job.state === 'failed') {
+    jobs.delete(key);
+    // Only the first native storyboard finding belongs in chat. Keep process logs private.
+    const finding = /^Fix the storyboard first:\r?\n  - ([^\r\n]+)/.exec(job.error);
+    throw new Error(finding ? 'Fix the storyboard first. ' + finding[1].slice(0, 320) : job.error);
+  }
   return job.state === 'done' ? job.result : { state: 'running', job: key, next: 'Call again with the same arguments to read this job. Do not start a second build.' };
 }
 

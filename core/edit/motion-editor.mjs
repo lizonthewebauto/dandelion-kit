@@ -10,8 +10,7 @@ import { hashFile } from '../util/hash.mjs';
 import { kitHome, writeJson } from '../util/fs.mjs';
 import { requireCreativePlan, resolveTimeline } from './motion-creative.mjs';
 import { directStoryboard } from './motion-director.mjs';
-import { captionProblems, hasDialogue } from './motion-captions.mjs';
-import { inspectMaster } from './motion-inspect.mjs';
+import { checkPreviewLayout, inspectMaster } from './motion-inspect.mjs';
 import { recordFeedback } from './motion-feedback.mjs';
 import { attachment } from './motion-art.mjs';
 import { MOTION_GUIDE } from './motion-guide.mjs';
@@ -278,13 +277,15 @@ export async function runMotionAction({ action, project, storyboard, approved, h
     frames: ['frames.mjs', project, ...times.filter(t => Number.isFinite(t) && t >= 0).slice(0, 24).map(String), '--sheet'],
   };
   const [script, ...args] = commands[action];
-  const output = await motionScript(root, script, args, { timeout: action === 'render' ? 3600000 : 600000,
-    env: { ...process.env, CONTENTSKILLS_SETTINGS: join(root, 'settings/dandelion.json'), CONTENTSKILLS_JOBS: '1', CONTENTSKILLS_COMPOSITORS: '1' } });
+  const options = { timeout: action === 'render' ? 3600000 : 600000,
+    env: { ...process.env, CONTENTSKILLS_SETTINGS: join(root, 'settings/dandelion.json'), CONTENTSKILLS_JOBS: '1', CONTENTSKILLS_COMPOSITORS: '1' } };
+  const output = await motionScript(root, script, args, options);
   let file, review;
-  if (action === 'frames') {
+  // Frames already measures the whole clip. Sketch alone only draws selected stills.
+  if (action === 'sketch' && current.footage) await motionScript(root, 'qa.mjs', [String(project), '--preview'], options);
+  if (action === 'frames' || (action === 'sketch' && current.footage)) {
     const layout = JSON.parse(await readFile(join(dir, 'out/layout-preview.json'), 'utf8'));
-    const issues = captionProblems(layout, hasDialogue(current));
-    if (issues.length) throw new Error('Review the retained frames before approval.\n' + issues.join('\n'));
+    checkPreviewLayout(layout, current);
   }
   if (action === 'render') {
     review = await inspectMaster(dir, current, currentHash);
