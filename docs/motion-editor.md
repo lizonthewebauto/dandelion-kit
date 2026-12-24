@@ -20,7 +20,7 @@ After the rough cut, read the original take with `get_project` and `words_from: 
 
 Use the timed story cues to compare two treatments for the main idea. For recorded footage, give the editor the spoken words and what each beat means. Leave the layer open for a native choice. With enough space above the speaker, it can show a named date or day count, a number with its unit, progress, two ideas that overlap, a list of steps, a short answer or a reply bubble. Check the claim on the first visible frame. If a value or limit is unclear, check the source before adding the graphic.
 
-Keep captions visible from the first spoken word through the last, including on graphics and during brief pauses. The editor checks the timed layout for missing words, overlap, small type and placement on a phone. Watch the finished file too. Play through each change and check the words and numbers against the voice.
+Keep captions visible from the first spoken word through the last, including on graphics and during brief pauses. The editor checks the timed layout for missing words, overlap, small type and placement on a phone. Keep the hook, key facts, units and final ask readable. A small field hint or decorative grid footer can stay small when the main text is clear. Watch the finished file too. Play through each change and check the words and numbers against the voice.
 
 Check the actual layers. The repeated-layout check looks at speaker placement and title runs. A drawn mark alone cannot serve as an app demo. Use a real screenshot or recording for a product claim. Keep its source and point to the part that proves the claim.
 

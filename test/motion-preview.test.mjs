@@ -41,3 +41,47 @@ test('a native layout failure names the problem without showing the process log'
   assert.equal(result.text, 'Fix the storyboard first. Raise the panel by 20 px.');
   assert.match(friendlyError(new Error('process failed\n    at private/path')).text, /kit log/);
 });
+
+/** @param {RegExp | null} [problem] */
+function checkBoth(board, layout, problem = null) {
+  const preview = () => checkPreviewLayout(layout, board);
+  const issues = inspectFrames(graphic, layout, false, board).revision_needed;
+  if (problem) {
+    assert.throws(preview, problem);
+    assert.match(issues.join(' '), problem);
+  } else {
+    assert.doesNotThrow(preview);
+    assert.deepEqual(issues, []);
+  }
+}
+
+test('a decorative grid footer may be small while the main label must read on a phone', () => {
+  const piece = 'overlays/ui-post-grid';
+  const board = { overlays: [{piece, start: 0, end: 3, props: {title: 'Weekly plan', footer: 'Calendar view'}}] };
+  const layout = px => ({ W: 1080, frames: [{t: 1, texts: [[piece, 'Calendar view', 16], [piece, 'Weekly plan', px]]}] });
+  checkBoth(board, layout(48));
+  checkBoth(board, layout(24), /Weekly plan/);
+  checkBoth(board, {W:1080, frames:[{t: 1, texts:[[piece, 'Calendar view', 16]]}]}, /Calendar view/);
+});
+
+test('only the comment hint is optional, and only with its own readable reply', () => {
+  const piece = 'overlays/ui-comment';
+  const comment = {piece, start: 1, end: 3, props: {placeholder: 'Leave a reply', text: 'TEST'}};
+  const board = {overlays:[comment]};
+  const layout = sample(31);
+  layout.frames.push({t: 2, texts:[[piece, 'TEST', 46]]});
+  checkBoth(board, layout);
+  checkBoth({overlays:[{...comment, props:{...comment.props, button: 'Leave a reply'}}]}, layout, /Leave a reply/);
+  checkBoth({...board, hook_text:'Leave a reply'}, layout, /Leave a reply/);
+  checkBoth({overlays:[{...comment,end:1.9},{...comment,start:2}]},layout,/Leave a reply/);
+  layout.frames[1].texts[0][2] = 25;
+  checkBoth(board, layout, /TEST/);
+});
+
+test('small calls to action, factual footers, and single-digit values still stop review', () => {
+  const piece = 'overlays/ui-post-grid';
+  for (const footer of ['Comment TEST', 'Up to 42%', '4']) {
+    const board = {overlays:[{piece, start:0, end:3, props:{title:'This month',footer}}]};
+    checkBoth(board, {W:1080, frames:[{t:1, texts:[[piece,'This month',48],[piece,footer,18]]}]}, new RegExp(footer));
+  }
+});

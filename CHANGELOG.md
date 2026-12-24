@@ -2,7 +2,7 @@
 
 ## 1.6.1 (2026-12-23)
 
-- Check phone text in recorded video previews before approval. Show the first fix in chat. Keep the full export checks.
+- Check phone text in recorded video previews before approval. Allow small decorative field hints and grid footers beside clear main text. Check even one-digit facts. Show the first fix in chat.
 
 - Check the sound near the default speech model’s word times so a cut keeps the start and end of a word.
 
