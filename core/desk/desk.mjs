@@ -11,6 +11,7 @@ import { basename, delimiter, dirname, extname, join, resolve } from 'node:path'
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { deskCheckUpdate } from './speech-check.mjs';
 import { selectRenderBrowser, sameDeskBrowser } from './render-browser.mjs';
 import { captionProblems, hasDialogue, prepareCaptions } from '../edit/motion-captions.mjs';
 import { detectFfmpeg, findExecutable } from '../media/ffmpeg.mjs';
@@ -190,13 +191,18 @@ export async function deskStatus() {
     check.ready = false;
     check.parts.browser = false;
   }
+  const speechUpdate = about.version === release.version && Boolean(deskCheckUpdate(appDir(), release));
+  if (speechUpdate) {
+    check.ready = false;
+    check.missing = [...(check.missing ?? []), 'speech review update'];
+  }
   const running = await isOurs(about);
   return {
     ...base,
     installed: true,
     version: about.version,
     ready: check.ready === true,
-    update_waiting: about.version !== release.version,
+    update_waiting: about.version !== release.version || speechUpdate,
     missing: check.missing ?? [],
     parts: check.parts ?? {},
     running,
@@ -245,6 +251,12 @@ async function install(release, say) {
     say('Unpacking');
     await unpack(archive, release);
     await rm(archive, { force: true });
+  }
+  const update = deskCheckUpdate(appDir(), release);
+  if (update) {
+    if (about && await isOurs(about)) throw new Error('Finish any active videos and close the video desk before setup.');
+    say('Updating the local speech check');
+    await update();
   }
   say('Installing the video tools');
   const { code, output } = await runNode(['setup.mjs'], { cwd: appDir(), timeout: 60 * 60_000, log: join(deskRoot(), 'setup.log') });
@@ -295,6 +307,9 @@ export function startDesk() {
 async function start() {
   const about = installedDesk();
   if (!about || !existsSync(join(appDir(), '.pipeline/.tools'))) throw new Error('The video desk is not set up yet. Call setup_video_desk first.');
+  if (about.version === deskRelease().version && deskCheckUpdate(appDir(), deskRelease())) {
+    throw new Error('Finish any active videos, close the video desk and call setup_video_desk for the speech check.');
+  }
   if (await isOurs(about)) return { about, started: false };
   ensureDir(dataDir());
   const [node, env] = await Promise.all([deskNode(), deskEnv()]);

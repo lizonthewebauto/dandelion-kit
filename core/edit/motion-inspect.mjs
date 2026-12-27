@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { detectFfmpeg } from '../media/ffmpeg.mjs';
 import { captionProblems, hasDialogue } from './motion-captions.mjs';
 import { chosen } from './motion-creative.mjs';
+import { reviewSpeech } from './speech-review.mjs';
 import { writeJson } from '../util/fs.mjs';
 
 // Decode actual output, including t=0. Ignore the lower caption band for motion.
@@ -92,7 +93,7 @@ export function checkPreviewLayout(layout, board) {
   requireClear(issues, 'Fix the preview before approval.');
 }
 
-export async function inspectMaster(dir, board, hash) {
+export async function inspectMaster(dir, board, hash, root) {
   const output = join(dir, 'out');
   const ffmpeg = await detectFfmpeg();
   const result = spawnSync(ffmpeg.path ?? 'ffmpeg', ['-v','error','-i',join(output,'cut.mp4'),'-an','-vf','fps=4:start_time=0:round=up,scale=96:172,crop=96:128:0:0,format=gray','-f','rawvideo','pipe:1'],
@@ -103,6 +104,11 @@ export async function inspectMaster(dir, board, hash) {
   const review = { hash, duration: qa.duration, ...inspectFrames(result.stdout, layout, board.creative_mode === 'calm', board) };
   review.revision_needed.push(...captionProblems(layout, hasDialogue(board)));
   if (qa.status !== 'PASS') review.revision_needed.push('Address the output audit before delivery.');
+  if (!review.revision_needed.length && layout.words?.length) {
+    const speech = await reviewSpeech(root, join(output, 'cut.mp4'), layout.words, board.language);
+    Object.assign(review, { speech });
+    if (speech.issue) review.revision_needed.push(speech.issue);
+  }
   await writeJson(join(output,'dandelion-review-' + hash + '.json'), review);
   requireClear(review.revision_needed, 'Review the retained master. Save a revision and get fresh approval before delivery.');
   return review;

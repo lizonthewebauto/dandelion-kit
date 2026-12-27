@@ -1,6 +1,10 @@
 # Changelog
 
-## 1.6.1 (2026-12-23)
+## 1.6.1 (candidate)
+
+- Read new video review notes even when the storyboard has not changed.
+
+- Listen to the finished video locally. Check spoken numbers, units and common word breaks against timed captions. Flag even one changed amount or missing word. For an existing video desk, finish current work and run setup_video_desk again to update the check.
 
 - Check phone text in recorded video previews before approval. Allow small decorative field hints and grid footers beside clear main text. Check even one-digit facts. Show the first fix in chat.
 

@@ -288,7 +288,7 @@ export async function runMotionAction({ action, project, storyboard, approved, h
     checkPreviewLayout(layout, current);
   }
   if (action === 'render') {
-    review = await inspectMaster(dir, current, currentHash);
+    review = await inspectMaster(dir, current, currentHash, root);
     file = join(dir, 'out', `dandelion-${currentHash.slice(0, 16)}-${quality}.mp4`);
     if (quality === 'draft') await motionProcess('ffmpeg', ['-v', 'error', '-y', '-i', join(dir, 'out/cut.mp4'), '-vf', 'scale=540:960', '-c:v', 'libx264', '-preset', 'fast', '-crf', '25', '-c:a', 'copy', '-movflags', '+faststart', file], { timeout: 600000 });
     else await copyFile(join(dir, 'out/cut.mp4'), file);

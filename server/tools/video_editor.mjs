@@ -57,7 +57,8 @@ export const tool = defineTool({
       }
       return result;
     };
-    if (['status', 'library', 'guide', 'source', 'read', 'save', 'approve', 'open_review', 'feedback'].includes(args.action)) return answer(await runMotionAction(args));
+    // Review notes can change without a new storyboard hash. Read them fresh.
+    if (['status', 'library', 'guide', 'source', 'read', 'review', 'save', 'approve', 'open_review', 'feedback'].includes(args.action)) return answer(await runMotionAction(args));
     // Include the on-disk storyboard version so a revised video never joins a stale job.
     const current = ['prepare', 'attach'].includes(args.action) ? { hash: args.kit_project_id ?? args.path } : await runMotionAction({ action: 'read', project: args.project });
     const key = createHash('sha256').update(JSON.stringify({ ...args, version: current.hash })).digest('hex');
